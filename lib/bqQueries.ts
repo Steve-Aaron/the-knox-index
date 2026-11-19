@@ -126,22 +126,22 @@ export function buildAccountsSQL(dashboardId: number, range: Range, daysAgo = 0)
     COALESCE(m.totalShares,    0)  AS totalShares,
     COALESCE(m.totalSaves,     0)  AS totalSaves,
     COALESCE(m.postsToday,     0)  AS postsToday,
-    COALESCE(pw.postsThisWeek, 0)  AS postsThisWeek,
-    COALESCE(p28.postsLast28d, 0)  AS postsLast28d,
+    COALESCE(pa.postsThisWeek, 0)  AS postsThisWeek,
+    COALESCE(pa.postsLast28d,  0)  AS postsLast28d,
     COALESCE(m.viewsToday,     0)  AS viewsToday,
     COALESCE(m.likesToday,     0)  AS likesToday,
     COALESCE(m.commentsToday,  0)  AS commentsToday,
     COALESCE(m.savesToday,     0)  AS savesToday,
     m.followerChange,
-    COALESCE(ra.postsInRange,    0) AS postsInRange,
-    COALESCE(ra.viewsInRange,    0) AS viewsInRange,
-    COALESCE(ra.likesInRange,    0) AS likesInRange,
-    COALESCE(ra.commentsInRange, 0) AS commentsInRange,
-    COALESCE(ra.savesInRange,    0) AS savesInRange,
-    COALESCE(ra.sharesInRange,   0) AS sharesInRange,
-    COALESCE(la.lifetimePostViews, 0) AS lifetimePostViews,
-    COALESCE(la.lifetimePostCount, 0) AS lifetimePostCount,
-    COALESCE(la.lifetimePostInteractions, 0) AS lifetimePostInteractions,
+    COALESCE(pa.postsInRange,    0) AS postsInRange,
+    COALESCE(pa.viewsInRange,    0) AS viewsInRange,
+    COALESCE(pa.likesInRange,    0) AS likesInRange,
+    COALESCE(pa.commentsInRange, 0) AS commentsInRange,
+    COALESCE(pa.savesInRange,    0) AS savesInRange,
+    COALESCE(pa.sharesInRange,   0) AS sharesInRange,
+    COALESCE(pa.lifetimePostViews, 0) AS lifetimePostViews,
+    COALESCE(pa.lifetimePostCount, 0) AS lifetimePostCount,
+    COALESCE(pa.lifetimePostInteractions, 0) AS lifetimePostInteractions,
     acct.accountTypeNames
   FROM ${ACCOUNT_WEB} a
   LEFT JOIN (
@@ -155,42 +155,27 @@ export function buildAccountsSQL(dashboardId: number, range: Range, daysAgo = 0)
     FROM ${tableRef('accountMetrics')}
     WHERE dateUpdated = ${metricsDate}
   ) m ON a.id = m.pageId
-  LEFT JOIN (
-    SELECT LTRIM(profile, '@') AS profile, COUNT(*) AS postsThisWeek
-    FROM ${POST_WEB}
-    WHERE ${lastDays(7)}
-    GROUP BY LTRIM(profile, '@')
-  ) pw ON LTRIM(a.profile, '@') = pw.profile
-  LEFT JOIN (
-    SELECT LTRIM(profile, '@') AS profile, COUNT(*) AS postsLast28d
-    FROM ${POST_WEB}
-    WHERE ${lastDays(28)}
-    GROUP BY LTRIM(profile, '@')
-  ) p28 ON LTRIM(a.profile, '@') = p28.profile
+  -- One pass over the posts: every window below is a subset of the dated
+  -- (lifetime) rows, so each figure is a conditional aggregate of the same scan.
   LEFT JOIN (
     SELECT
-      LTRIM(profile, '@')          AS profile,
-      COUNT(*)                     AS postsInRange,
-      SUM(COALESCE(views,    0))   AS viewsInRange,
-      SUM(COALESCE(likes,    0))   AS likesInRange,
-      SUM(COALESCE(comments, 0))   AS commentsInRange,
-      SUM(COALESCE(saves,    0))   AS savesInRange,
-      SUM(COALESCE(shares,   0))   AS sharesInRange
-    FROM ${POST_WEB}
-    WHERE ${dateFilter}
-    GROUP BY LTRIM(profile, '@')
-  ) ra ON LTRIM(a.profile, '@') = ra.profile
-  LEFT JOIN (
-    SELECT
-      LTRIM(profile, '@')        AS profile,
-      SUM(COALESCE(views, 0))    AS lifetimePostViews,
-      COUNT(*)                   AS lifetimePostCount,
+      LTRIM(profile, '@')                              AS profile,
+      COUNTIF(${lastDays(7)})                          AS postsThisWeek,
+      COUNTIF(${lastDays(28)})                         AS postsLast28d,
+      COUNTIF(${dateFilter})                           AS postsInRange,
+      SUM(IF(${dateFilter}, COALESCE(views,    0), 0)) AS viewsInRange,
+      SUM(IF(${dateFilter}, COALESCE(likes,    0), 0)) AS likesInRange,
+      SUM(IF(${dateFilter}, COALESCE(comments, 0), 0)) AS commentsInRange,
+      SUM(IF(${dateFilter}, COALESCE(saves,    0), 0)) AS savesInRange,
+      SUM(IF(${dateFilter}, COALESCE(shares,   0), 0)) AS sharesInRange,
+      SUM(COALESCE(views, 0))                          AS lifetimePostViews,
+      COUNT(*)                                         AS lifetimePostCount,
       SUM(COALESCE(likes, 0) + COALESCE(comments, 0) + COALESCE(saves, 0) + COALESCE(shares, 0))
-                                 AS lifetimePostInteractions
+                                                       AS lifetimePostInteractions
     FROM ${POST_WEB}
     WHERE postDate IS NOT NULL
     GROUP BY LTRIM(profile, '@')
-  ) la ON LTRIM(a.profile, '@') = la.profile
+  ) pa ON LTRIM(a.profile, '@') = pa.profile
   WHERE ${excludeHidden('a.profile')}
   ORDER BY a.name
 `;
