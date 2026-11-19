@@ -18,6 +18,9 @@ import { OverviewPanel } from './overview/OverviewPanel';
 import { PerformanceCard } from './performance/PerformanceCard';
 import { ContentCard } from './content/ContentCard';
 import { HeroGlow } from './layout/HeroGlow';
+import { NotFoundScreen } from '@/components/status/NotFoundScreen';
+import { NoAccessScreen } from '@/components/status/NoAccessScreen';
+import { useFullAccess } from '@/hooks/useFullAccess';
 import { BestPostsCard } from './posts/BestPostsCard';
 
 /**
@@ -41,6 +44,7 @@ export function AccountScreen({ handle }: Props) {
   const [range, setRange] = useState<TimeRange>('week');
   const [platform, setPlatform] = useState<AccountPlatform>('all');
   const { data, loading, error, notFound } = useAccountPage(handle, range, platform);
+  const fullAccess = useFullAccess();
   const { isDesktop, isTablet, isMobile, widgetHeight } = useAccountLayout();
 
   if (notFound) return <NotFound handle={handle ?? ''} />;
@@ -51,6 +55,10 @@ export function AccountScreen({ handle }: Props) {
         sub={loading ? undefined : error ?? undefined}
       />
     );
+  }
+  // Guests see only the top accounts, as on the leaderboard and in search
+  if (data.locked && !fullAccess.allowed) {
+    return fullAccess.loading ? <Message title="Loading account…" /> : <NoAccessScreen subject={handle ?? ''} />;
   }
 
   const { profile, keyStats, period } = data;
@@ -161,7 +169,7 @@ function NotFound({ handle }: { handle: string }) {
   }, [handle]);
 
   if (checking) return <Message title="Loading account…" />;
-  return <Message title="Account not found" sub={`No account exists for @${handle.replace(/^@/, '')}`} />;
+  return <NotFoundScreen />;
 }
 
 function Message({ title, sub }: { title: string; sub?: string }) {

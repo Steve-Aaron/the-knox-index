@@ -22,7 +22,7 @@ import { safeErrorDetail } from '@/lib/errors';
 import { transformToPoliticians } from '@/data/transformers';
 import { buildAccountsSQL } from '@/lib/bqQueries';
 import { groupDisplayLabel } from '@/data/grouping';
-import { GUEST_OPEN_ROWS } from '@/data/leaderboard';
+import { guestOpenIds } from '@/data/leaderboard';
 import type { BQAccountRow } from '@/data/transformers';
 import type { SearchIndex, SearchPerson } from '@/lib/search';
 
@@ -36,13 +36,7 @@ export async function GET(request: Request): Promise<Response> {
     // Scores come from the account rows; posts only feed recentPosts.
     const politicians = transformToPoliticians(rows, [], mode);
 
-    const open = new Set(
-      politicians
-        .filter(p => p.totals.postsInRange > 0)
-        .sort((a, b) => b.scores.knoxFactor - a.scores.knoxFactor)
-        .slice(0, GUEST_OPEN_ROWS)
-        .map(p => p.id),
-    );
+    const open = guestOpenIds(politicians);
 
     const people: SearchPerson[] = await Promise.all(politicians.map(async p => ({
       id:             p.id,

@@ -36,6 +36,7 @@ import { signTweetMedia } from '@/lib/xPosts';
 import { mergeByPerson } from '@/lib/platformMerge';
 import { alignScoresToHome } from '@/lib/sharedScores';
 import { parsePlatformFilter } from '@/lib/platforms';
+import { guestOpenIds } from '@/data/leaderboard';
 import { followerSnapshots, mergeByPerson as mergeGrowth } from '@/lib/followerGrowth';
 import type { Politician } from '@/data/types';
 
@@ -59,10 +60,14 @@ export async function GET(request: Request): Promise<Response> {
     //    No recent posts are needed here, so the transformer gets none.
     //    Plus every TikTok account on the Knox Factor inputs from a week ago,
     //    for the profile card's 'vs prev. week' trend.
-    const [tiktokRows, xRows, tiktokWeekAgoRows] = await Promise.all([
+    //    Plus the week's TikTok accounts for the guest lock, which is always
+    //    judged on the week (the same query as /api/search, so BigQuery's
+    //    result cache usually answers it).
+    const [tiktokRows, xRows, tiktokWeekAgoRows, tiktokWeekRows] = await Promise.all([
       query<BQAccountRow>(buildAccountsSQL(dashboardId, range)),
       xEnabled ? query<BQAccountRow>(buildXAccountsSQL(dashboardId, range)) : Promise.resolve([] as BQAccountRow[]),
       query<BQAccountRow>(buildAccountsSQL(dashboardId, range, 7)),
+      range === 'week' ? null : query<BQAccountRow>(buildAccountsSQL(dashboardId, 'week')),
     ]);
     // People also on another index keep their home index's scores (lib/sharedScores.ts)
     const [tiktokAll, xAll] = await Promise.all([
@@ -80,6 +85,10 @@ export async function GET(request: Request): Promise<Response> {
     const samePerson = (p: Politician) => hit.personId ? p.personId === hit.personId : p.id === hit.id;
     const tiktokRow = tiktokAll.find(samePerson);
     const xRow      = xAll.find(samePerson);
+
+    // Guests may open only the accounts the header search shows as open
+    const guestOpen = guestOpenIds(transformToPoliticians(tiktokWeekRows ?? tiktokRows, [], tenant.grouping.mode, 'tiktok'));
+    const locked    = !tiktokRow || !guestOpen.has(tiktokRow.id);
 
     const available: SocialPlatform[] = [...(tiktokRow ? ['tiktok' as const] : []), ...(xRow ? ['x' as const] : [])];
     const platform: AccountPlatform =
@@ -147,6 +156,7 @@ export async function GET(request: Request): Promise<Response> {
     const body: AccountPageApiResponse = {
       profile:   buildProfile(politician, all, lastPostDate, knoxDeltaVsPrev),
       platforms: available,
+      locked,
       keyStats,
       period,
     };

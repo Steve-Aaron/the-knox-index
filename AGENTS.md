@@ -39,7 +39,7 @@ The proxy handler lives at `app/api/mp/[...path]+api.ts` and forwards all method
 
 **Do not change `api_host` to point directly at `api.mixpanel.com`** — direct calls are blocked by common ad-blockers and privacy extensions.
 
-### Tracking Plan (11 Areas)
+### Tracking Plan (12 Areas)
 
 | Area | Key Events |
 |---|---|
@@ -54,6 +54,7 @@ The proxy handler lives at `app/api/mp/[...path]+api.ts` and forwards all method
 | 9. Scroll depth | `section_reached` (section, method) |
 | 10. Navigation | `date_range_changed`, `wing_changed`, `index_switched` (from_tenant, to_tenant) |
 | 11. Header search | `search_result_selected` (result_type, politician_id, group_key, locked, position, query_length), `search_register_tapped` (query_length) |
+| 12. Status pages | `not_found_shown` (path), `no_access_shown` (subject), `status_page_cta_tapped` (page, action, subject) |
 
 ### Super Properties
 

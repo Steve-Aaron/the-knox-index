@@ -27,6 +27,12 @@ export const brand = {
    */
   productGradient:          ['#1F1D1D', '#1F1D1D', '#35393B'] as const,
   productGradientLocations: [0, 0.75, 1] as const,
+  /** Wordmark gradient — horizontal, left-to-right (Figma 'Gradient/Logo'). */
+  logoGradient: [
+    { offset: 0,    color: '#fea15e' },
+    { offset: 0.47, color: '#df3991' },
+    { offset: 1,    color: '#674a8b' },
+  ] as const,
   black:    '#1F1D1D',
   grey:     '#7C919A',
   darkGrey: '#4D575C',
