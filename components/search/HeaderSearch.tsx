@@ -8,6 +8,7 @@ import { useRegisteredFlag } from '@/hooks/useRegisteredFlag';
 import { useTenant } from '@/hooks/useTenant';
 import { searchIndex, type SearchHit } from '@/lib/search';
 import { track } from '@/lib/analytics';
+import { accountHref } from '@/lib/indexPaths';
 import { neutral, glass, knox } from '@/theme/colors';
 import { font, weight } from '@/theme/typography';
 
@@ -93,7 +94,7 @@ export function HeaderSearch({ variant, autoFocus, onClose }: Props) {
 
     close();
     if (isLocked(hit))           router.push('/login');
-    else if (hit.type === 'person') router.push(`/account/${encodeURIComponent(hit.person.handle)}`);
+    else if (hit.type === 'person') router.push(accountHref(hit.person.slug));
     // navigate, not push: reuse the home screen if it is already in the stack.
     else                         router.navigate({ pathname: '/', params: { group: hit.group.key } });
   };

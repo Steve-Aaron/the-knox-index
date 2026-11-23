@@ -16,8 +16,10 @@ import type { GroupKey } from '@/theme/colors';
 export interface SearchPerson {
   id:             string;
   name:           string;
-  /** Bare handle, no '@' — the /account/[handle] route segment. */
-  handle:         string;
+  /** metadata.person.slug (else the handle) — the /account/<slug> route segment. */
+  slug:           string;
+  /** The person's bare handles on every platform, no '@'. */
+  handles:        string[];
   groupKey:       GroupKey;
   /** Always the real party, whatever the tenant groups by. */
   partyLabel:     string;
@@ -77,7 +79,7 @@ export function searchIndex(index: SearchIndex, query: string): SearchHit[] {
     if (score) scored.push({ hit: { type: 'group', group }, score, label: group.label, tie: 0 });
   }
   for (const person of index.people) {
-    const score = Math.max(matchScore(person.name, q), matchScore(person.handle, q));
+    const score = Math.max(matchScore(person.name, q), ...person.handles.map(h => matchScore(h, q)));
     if (score) scored.push({ hit: { type: 'person', person }, score, label: person.name, tie: 1 });
   }
 
