@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { resolveTenant, isAllowedDomain, tenantById, isKnownTenant, TENANTS } from '../lib/tenants.ts';
 import { projectGlobe, buildLandPath, placeMarkerCard, clampPhi, wrapLambda } from '../lib/globe.ts';
 import { fmtCount } from '../lib/format.ts';
+import { searchIndex } from '../lib/search.ts';
 import { dataCacheHeaders } from '../lib/cacheHeaders.ts';
 import { WORLD_RINGS } from '../data/../lib/world-geometry.ts';
 
@@ -236,6 +237,22 @@ expect(fmtCount(999_960_000),       '1B',    'rounding promotes the unit');
 expect(fmtCount(2_500_000_000_000), '2.5T',  'trillions');
 expect(fmtCount(-4_200),            '-4.2K', 'negatives keep their sign');
 expect(fmtCount(NaN),               '0',     'non-finite input degrades safely');
+
+console.log('\nHeader search');
+{
+  const person = (name, handles) => ({
+    id: name, name, slug: name.toLowerCase().replace(/ /g, '-'), handles,
+    groupKey: 'unknown', partyLabel: '', avatarInitials: '', locked: false,
+  });
+  const index = {
+    people: [person('Ana Lopez', ['ana.tiktok', 'AnaOnX']), person('Ben Ward', ['BenWardX'])],
+    groups: [],
+  };
+  const names = q => searchIndex(index, q).map(h => h.person.name).join(',');
+  expect(names('anaonx'),   'Ana Lopez', 'finds a person by their second (X) handle');
+  expect(names('@benward'), 'Ben Ward',  "finds an X-only person, '@' ignored");
+  expect(names('lopez'),    'Ana Lopez', 'still finds by name');
+}
 
 console.log(failures === 0 ? '\n✓ Tenant checks passed\n' : `\n✗ ${failures} tenant check(s) failed\n`);
 process.exit(failures === 0 ? 0 : 1);

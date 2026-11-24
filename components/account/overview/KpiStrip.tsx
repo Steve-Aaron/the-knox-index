@@ -13,8 +13,8 @@ import { KpiStat } from './KpiStat';
  * ---------
  * The headline numbers for the selected range + platform, including
  * followers gained over the period. One row of equal columns: the figures
- * shrink to fit the cell before anything wraps, and only below
- * MIN_COLUMN do the rest wrap onto a second row. A single centred column on
+ * shrink to fit the cell before anything wraps, and only when a cell gets
+ * too narrow for them at MIN_FIGURE do the rest wrap onto a second row. A single centred column on
  * mobile.
  *
  * Every figure shares one size, set by the longest figure seen so far, so the
@@ -72,7 +72,7 @@ const KPI_DEFS: KpiDef[] = [
 /** Figure size bounds; it scales with the cell in between. */
 const MAX_FIGURE = 56;
 const MIN_FIGURE = 22;
-/** A cell at least this wide keeps every KPI on one row. */
+/** Narrowest cell; a long figure can ask for more (see minColumn). */
 const MIN_COLUMN = 88;
 /** Width of one character of the mono face (with its -1 letter spacing), in em, plus a margin. */
 const CHAR_EM = 0.66;
@@ -85,8 +85,6 @@ function fmtSince(iso: string): string {
 export function KpiStrip({ kpis, followerGrowth = null, compact = false }: Props) {
   const [width, onLayout] = useLayoutWidth();
   const n = KPI_DEFS.length;
-  const columns = Math.max(1, Math.min(n, Math.floor((width + GAP) / (MIN_COLUMN + GAP))));
-  const cellWidth = (width - GAP * (columns - 1)) / columns;
 
   const valueOf = (key: KpiKey): number | null =>
     key === 'newFollowers' ? followerGrowth?.gained ?? null : kpis[key];
@@ -98,7 +96,13 @@ export function KpiStrip({ kpis, followerGrowth = null, compact = false }: Props
   }));
   const [maxChars, setMaxChars] = useState(chars);
   if (chars > maxChars) setMaxChars(chars);
-  const figure = Math.round(Math.max(MIN_FIGURE, Math.min(MAX_FIGURE, cellWidth / (Math.max(chars, maxChars) * CHAR_EM))));
+  const figureEm = Math.max(chars, maxChars) * CHAR_EM;
+
+  // A column must fit the longest figure at the smallest size, else it wraps
+  const minColumn = Math.max(MIN_COLUMN, Math.ceil(MIN_FIGURE * figureEm));
+  const columns = Math.max(1, Math.min(n, Math.floor((width + GAP) / (minColumn + GAP))));
+  const cellWidth = (width - GAP * (columns - 1)) / columns;
+  const figure = Math.round(Math.max(MIN_FIGURE, Math.min(MAX_FIGURE, cellWidth / figureEm)));
   // All on one row: the cells share it equally and cannot spill over (fixed
   // pixel widths from a rounded measurement could overshoot by a fraction
   // and wrap the last one). Narrower: fixed-width cells wrap in columns.
