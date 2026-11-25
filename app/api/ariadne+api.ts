@@ -6,10 +6,9 @@
  *
  * GET  /api/ariadne               → full politician list (defaults to yesterday)
  * GET  /api/ariadne?range=week    → week-range aggregates
- * GET  /api/ariadne?debug=1       → returns raw field names + sample rows for schema verification
  */
 
-import { query, tableRef, postWeb } from '@/lib/bigquery';
+import { query, postWeb } from '@/lib/bigquery';
 import { guardTenant } from '@/lib/tenantGuard';
 import { signMediaFields, signGcsUrl } from '@/lib/gcs';
 import { safeErrorDetail } from '@/lib/errors';
@@ -34,76 +33,9 @@ export async function GET(request: Request): Promise<Response> {
   const dashboardId = tenant.dashboardId;
 
   const params  = new URL(request.url).searchParams;
-  const isDebug = params.get('debug') === '1';
-  const isDiag  = params.get('diag')  === '1';
   const range   = parseRange(params.get('range'));
   // No param = TikTok only, exactly as before X existed (the UK site relies on it).
   const platform = parsePlatformFilter(params.get('platform') ?? 'tiktok');
-
-  // Debug mode: return raw schema info independently of the main query
-  if (isDebug) {
-    try {
-      const DEBUG = (t: string) => `SELECT * FROM ${tableRef(t)} LIMIT 1`;
-      const [acc, post, metrics] = await Promise.all([
-        query<Record<string, unknown>>(DEBUG('account')),
-        query<Record<string, unknown>>(DEBUG('post')),
-        query<Record<string, unknown>>(DEBUG('accountMetrics')),
-      ]);
-      return Response.json({
-        accountFields:  Object.keys(acc[0]    ?? {}),
-        postFields:     Object.keys(post[0]   ?? {}),
-        metricsFields:  Object.keys(metrics[0] ?? {}),
-        accountSample:  acc[0],
-        postSample:     post[0],
-      });
-    } catch (err: unknown) {
-      const { clientDetail, logMessage } = safeErrorDetail(err);
-      console.error('[/api/ariadne?debug=1] error:', logMessage);
-      return Response.json(
-        { error: 'Debug query failed', detail: clientDetail },
-        { status: 500 }
-      );
-    }
-  }
-
-  // Diagnostic mode: run each pipeline step in isolation to identify failures.
-  if (isDiag) {
-    const steps: Record<string, unknown> = {};
-
-    try {
-      const rows = await query<Record<string, unknown>>(buildAccountsSQL(dashboardId, range));
-      steps['accounts_sql'] = { ok: true, row_count: rows.length, sample: rows[0] };
-    } catch (err: unknown) {
-      steps['accounts_sql'] = { ok: false, error: String(err) };
-    }
-
-    try {
-      const rows = await query<Record<string, unknown>>(buildPostsSQL(dashboardId, range));
-      steps['posts_sql'] = { ok: true, row_count: rows.length, sample: rows[0] };
-    } catch (err: unknown) {
-      steps['posts_sql'] = { ok: false, error: String(err) };
-    }
-
-    try {
-      const rows = await query<Record<string, unknown>>(
-        `SELECT * FROM ${tableRef('account_x_accountType')} LIMIT 1`
-      );
-      steps['account_x_accountType'] = { ok: true, row_count: rows.length, fields: Object.keys(rows[0] ?? {}) };
-    } catch (err: unknown) {
-      steps['account_x_accountType'] = { ok: false, error: String(err) };
-    }
-
-    try {
-      const rows = await query<Record<string, unknown>>(
-        `SELECT * FROM ${tableRef('accountType')} ORDER BY id`
-      );
-      steps['accountType'] = { ok: true, rows };
-    } catch (err: unknown) {
-      steps['accountType'] = { ok: false, error: String(err) };
-    }
-
-    return Response.json({ steps });
-  }
 
   // Main data fetch — accounts, posts, and the global processed-post count.
   // The count goes alongside `politicians` so the dashboard's 'Posts tracked'
@@ -114,13 +46,19 @@ export async function GET(request: Request): Promise<Response> {
     // AI summary; videoMp4 is NOT required because carousels have a summary but
     // no video). Same filter as the post feed, so 'Total posts', 'Total views'
     // and 'Avg views / post' agree with the feed, stay fixed regardless of the
-    // selected range, and never read the accountMetrics totals.
+    // selected range, and never read the accountMetrics totals. The post
+    // table holds some posts twice (identical rows); each counts once, as in
+    // the feed's COUNT(DISTINCT postId).
     const totalsSql = `
       SELECT
         COUNT(*)                AS totalPostsInDb,
         SUM(COALESCE(views, 0)) AS totalViewsInDb
-      FROM ${postWeb(dashboardId)}
-      WHERE videoSummary IS NOT NULL
+      FROM (
+        SELECT postId, views
+        FROM ${postWeb(dashboardId)}
+        WHERE videoSummary IS NOT NULL
+        QUALIFY ROW_NUMBER() OVER (PARTITION BY postId) = 1
+      )
     `;
 
     // Each platform is read and scored on its own, then merged per person for

@@ -55,20 +55,6 @@ export function sanitiseHandle(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 80).toLowerCase();
 }
 
-// ── Hidden accounts ────────────────────────────────────────────────────────
-//
-// Handles excluded from every lookup (leaderboard, account list, rankings,
-// account page, feed, top post). Compared case-insensitively with the leading
-// '@' stripped. Single source — add a handle here to hide it everywhere.
-export const HIDDEN_HANDLES = ['ukgov'];
-
-/** SQL boolean that is true for rows NOT in HIDDEN_HANDLES. Pass the profile
- *  column expression (e.g. 'a.profile' or 'profile'). */
-function excludeHidden(profileExpr: string): string {
-  const list = HIDDEN_HANDLES.map(h => `'${h.toLowerCase()}'`).join(', ');
-  return `LOWER(LTRIM(${profileExpr}, '@')) NOT IN (${list})`;
-}
-
 // ── Accounts SQL ──────────────────────────────────────────────────────────────
 
 /**
@@ -177,7 +163,6 @@ export function buildAccountsSQL(dashboardId: number, range: Range): string {
     WHERE postDate IS NOT NULL
     GROUP BY LTRIM(profile, '@')
   ) la ON LTRIM(a.profile, '@') = la.profile
-  WHERE ${excludeHidden('a.profile')}
   ORDER BY a.name
 `;
 }
@@ -207,7 +192,7 @@ export function buildTopPostSQL(dashboardId: number): string {
   FROM ${POST_WEB} p
   JOIN ${ACCOUNT_WEB} a
     ON LTRIM(p.profile, '@') = LTRIM(a.profile, '@')
-  WHERE p.videoSummary IS NOT NULL AND ${excludeHidden('a.profile')}
+  WHERE p.videoSummary IS NOT NULL
   ORDER BY CAST(p.views AS INT64) DESC
   LIMIT 1
 `;
@@ -247,7 +232,7 @@ export function buildPostsSQL(dashboardId: number, range: Range): string {
         ORDER BY postDate DESC
       ) AS _rn
     FROM ${POST_WEB}
-    WHERE videoSummary IS NOT NULL      AND ${dateFilter} AND ${excludeHidden('profile')}
+    WHERE videoSummary IS NOT NULL      AND ${dateFilter}
   ) p
   LEFT JOIN ${tableRef('post_x_style')} pxs ON p.postId = pxs.postId
   LEFT JOIN ${tableRef('style')} s ON pxs.styleId = s.id
@@ -289,7 +274,6 @@ export function buildAccountPostsSQL(dashboardId: number, handle: string, range:
   LEFT JOIN ${tableRef('post_x_style')} pxs ON p.postId = pxs.postId
   LEFT JOIN ${tableRef('style')} s ON pxs.styleId = s.id
   WHERE LTRIM(p.profile, '@') = '${safe}'
-    AND ${excludeHidden('p.profile')}
     AND p.videoSummary IS NOT NULL    AND ${dateFilter}
   GROUP BY
     p.postId, p.profile, p.caption, p.videoSummary,
@@ -329,7 +313,6 @@ export function buildAllAccountPostsSQL(dashboardId: number, handle: string, lim
   LEFT JOIN ${tableRef('post_x_style')} pxs ON p.postId = pxs.postId
   LEFT JOIN ${tableRef('style')} s ON pxs.styleId = s.id
   WHERE LTRIM(p.profile, '@') = '${safe}'
-    AND ${excludeHidden('p.profile')}
     AND p.videoSummary IS NOT NULL  GROUP BY
     p.postId, p.profile, p.caption, p.videoSummary,
     p.views, p.likes, p.comments, p.shares, p.saves, p.reposts,
@@ -372,7 +355,6 @@ export function buildAccountPagePostsSQL(dashboardId: number, handle: string, ra
     SELECT *
     FROM ${POST_WEB}
     WHERE LTRIM(profile, '@') = '${safe}'
-      AND ${excludeHidden('profile')}
       AND ((${current}) OR (${prevRangeDateFilter(range)}))
   )
   SELECT
@@ -424,6 +406,5 @@ export function buildLastPostDateSQL(dashboardId: number, handle: string): strin
   SELECT CAST(MAX(postDate) AS STRING) AS lastPostDate
   FROM ${postWeb(dashboardId)}
   WHERE LTRIM(profile, '@') = '${safe}'
-    AND ${excludeHidden('profile')}
 `;
 }

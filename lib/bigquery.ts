@@ -92,6 +92,21 @@ function assertDashboardId(dashboardId: number): number {
   return dashboardId;
 }
 
+// ── Hidden accounts ────────────────────────────────────────────────────────
+//
+// Handles kept off the website although they are on a dashboard (they are
+// still ingested and stay in account_x_dashboard, which is managed in a Sheet).
+// Compared case-insensitively with the leading '@' stripped. Applied in the
+// gated sources below, so a hidden account's posts are out of the feed, the
+// totals and the top post as well as the leaderboard.
+export const HIDDEN_HANDLES = ['ukgov'];
+
+/** SQL boolean that is true for profiles NOT in HIDDEN_HANDLES. */
+function notHidden(profileExpr: string): string {
+  const list = HIDDEN_HANDLES.map(h => `'${h.toLowerCase()}'`).join(', ');
+  return `LOWER(LTRIM(${profileExpr}, '@')) NOT IN (${list})`;
+}
+
 /**
  * People whose membership of this dashboard has ended. Used as
  * `AND a.person_id NOT IN (...)`, so an account with no person stays in.
@@ -134,6 +149,7 @@ export function accountWeb(dashboardId: number): string {
     ON p.person_id = a.person_id
   WHERE d.dashboardId = ${id}
     AND IFNULL(a.person_id, '') NOT IN ${endedOnDashboard(id)}
+    AND ${notHidden('a.profile')}
 )`;
 }
 
@@ -152,6 +168,7 @@ export function postWeb(dashboardId: number): string {
       ON CAST(d.accountId AS STRING) = CAST(a.id AS STRING)
     WHERE d.dashboardId = ${id}
       AND IFNULL(a.person_id, '') NOT IN ${endedOnDashboard(id)}
+      AND ${notHidden('a.profile')}
   )
 )`;
 }

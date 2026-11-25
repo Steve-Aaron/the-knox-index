@@ -21,6 +21,7 @@ import { resolveTenant, isAllowedDomain, tenantById, isKnownTenant, TENANTS } fr
 import { projectGlobe, buildLandPath, placeMarkerCard, clampPhi, wrapLambda } from '../lib/globe.ts';
 import { fmtCount } from '../lib/format.ts';
 import { WORLD_RINGS } from '../data/../lib/world-geometry.ts';
+import { accountWeb, postWeb, HIDDEN_HANDLES } from '../lib/bigquery.ts';
 
 let failures = 0;
 const ok   = (msg) => console.log(`  ✓ ${msg}`);
@@ -83,13 +84,25 @@ for (const file of PUBLIC_ROUTES) {
   const src  = readFileSync(path, 'utf8');
   const leaks = src.split('\n')
     .map((line, i) => ({ line, n: i + 1 }))
-    .filter(({ line }) => BASE_TABLE_RE.test(line) && !line.includes('DEBUG') && !line.trim().startsWith('*') && !line.trim().startsWith('//'));
+    .filter(({ line }) => BASE_TABLE_RE.test(line) && !line.trim().startsWith('*') && !line.trim().startsWith('//'));
+  if (leaks.length === 0) ok(`${file} uses only gated sources`);
+  else leaks.forEach(({ line, n }) => fail(`${file}:${n} reads a base table → ${line.trim()}`));
+}
 
-  // /api/ariadne?debug=1 deliberately samples raw schemas; it returns column
-  // names only, no rows of another tenant's data.
-  const real = leaks.filter(({ line }) => !line.includes('SELECT * FROM ${tableRef(t)} LIMIT 1'));
-  if (real.length === 0) ok(`${file} uses only gated sources`);
-  else real.forEach(({ line, n }) => fail(`${file}:${n} reads a base table → ${line.trim()}`));
+// Hidden accounts are dropped inside the gated sources, so no public read
+// (feed, totals, top post) can surface them.
+for (const [name, sql] of [['accountWeb', accountWeb(1)], ['postWeb', postWeb(1)]]) {
+  const missing = HIDDEN_HANDLES.filter(h => !sql.includes(`'${h.toLowerCase()}'`));
+  if (missing.length === 0) ok(`${name} drops the hidden accounts`);
+  else fail(`${name} does not drop ${missing.join(', ')}`);
+}
+
+// No public route has a diagnostic mode: ?debug / ?diag dumped raw rows
+// past the gate (finding F-29).
+for (const file of PUBLIC_ROUTES) {
+  const src = readFileSync(join('app/api', file), 'utf8');
+  if (/params\.get\('(debug|diag)'\)/.test(src)) fail(`${file} reads a ?debug / ?diag parameter`);
+  else ok(`${file} has no diagnostic mode`);
 }
 
 // Every route that queries must resolve the tenant first.
