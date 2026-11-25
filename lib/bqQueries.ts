@@ -139,6 +139,9 @@ export function buildAccountsSQL(dashboardId: number, range: Range): string {
     WHERE postDate >= DATE_SUB(CURRENT_DATE(), INTERVAL 28 DAY)
     GROUP BY LTRIM(profile, '@')
   ) p28 ON LTRIM(a.profile, '@') = p28.profile
+  -- The period's posts are the ones the post feed lists: processed (with an
+  -- AI summary) and each counted once, as some posts are stored twice. So
+  -- the leaderboard's post count matches the feed's for every range.
   LEFT JOIN (
     SELECT
       LTRIM(profile, '@')          AS profile,
@@ -148,8 +151,11 @@ export function buildAccountsSQL(dashboardId: number, range: Range): string {
       SUM(COALESCE(comments, 0))   AS commentsInRange,
       SUM(COALESCE(saves,    0))   AS savesInRange,
       SUM(COALESCE(shares,   0))   AS sharesInRange
-    FROM ${POST_WEB}
-    WHERE ${dateFilter}
+    FROM (
+      SELECT * FROM ${POST_WEB}
+      WHERE ${dateFilter} AND videoSummary IS NOT NULL
+      QUALIFY ROW_NUMBER() OVER (PARTITION BY postId) = 1
+    )
     GROUP BY LTRIM(profile, '@')
   ) ra ON LTRIM(a.profile, '@') = ra.profile
   LEFT JOIN (
