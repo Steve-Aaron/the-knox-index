@@ -9,11 +9,10 @@
  * Knox Index, regions on World Leaders). The client filters it locally per
  * keystroke.
  *
- * `locked` matches the account page's guest lock: only the people behind the
- * top GUEST_OPEN_ROWS TikTok accounts by Knox Factor over the week (accounts
- * that posted in range) are open to guests. The flag is the same for every
- * caller, so the response stays CDN-cacheable on public tenants; the client
- * ignores it for signed-in users.
+ * `locked` is the guest lock the leaderboard and the account page use
+ * (lib/guestAccess.ts): only the guest leaderboard's top people are open.
+ * The flag is the same for every caller, so the response stays CDN-cacheable
+ * on public tenants; the client ignores it for signed-in users.
  */
 
 import { query } from '@/lib/bigquery';
@@ -26,13 +25,11 @@ import { buildAccountsSQL } from '@/lib/bqQueries';
 import { buildXAccountsSQL } from '@/lib/xQueries';
 import { mergeByPerson } from '@/lib/platformMerge';
 import { groupDisplayLabel } from '@/data/grouping';
-import { guestOpenIds } from '@/data/leaderboard';
+import { guestOpenPeople, personKey } from '@/lib/guestAccess';
 import type { BQAccountRow } from '@/data/transformers';
 import type { Politician } from '@/data/types';
 import type { SearchIndex, SearchPerson } from '@/lib/search';
 
-/** One key per person across platforms; unlinked accounts stand alone. */
-const personKey = (p: Politician) => p.personId ?? p.id;
 const bareHandle = (p: Politician) => p.handle.replace(/^@+/, '');
 
 export async function GET(request: Request): Promise<Response> {
@@ -50,8 +47,7 @@ export async function GET(request: Request): Promise<Response> {
     const tiktok = transformToPoliticians(tiktokRows, [], mode, 'tiktok');
     const x      = transformToPoliticians(xRows, [], mode, 'x');
 
-    const openIds    = guestOpenIds(tiktok);
-    const openPeople = new Set(tiktok.filter(p => openIds.has(p.id)).map(personKey));
+    const openPeople = await guestOpenPeople(tenant, tiktok, x);
 
     // A person is found by any of their handles, not just the merged row's
     const handles = new Map<string, Set<string>>();
@@ -65,6 +61,7 @@ export async function GET(request: Request): Promise<Response> {
       name:           p.name,
       slug:           p.slug ?? bareHandle(p),
       handles:        [...(handles.get(personKey(p)) ?? [bareHandle(p)])],
+      handle:         bareHandle(p),
       groupKey:       p.groupKey,
       partyLabel:     p.partyLabel,
       avatarInitials: p.avatarInitials,

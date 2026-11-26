@@ -113,7 +113,9 @@ export function KpiStrip({ kpis, followerGrowth = null, compact = false }: Props
     if (def.key !== 'newFollowers') return def.sublabel;
     if (!followerGrowth) return 'no count at the start of the period';
     const pct = followerGrowth.pct * 100;
-    return `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}% since ${fmtSince(followerGrowth.since)}`;
+    // Below 0.01% it would read '+0.00%': no line at all says it better
+    if (Math.abs(pct) < 0.01) return undefined;
+    return `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}% since ${fmtSince(followerGrowth.since)}`;
   };
 
   return (

@@ -20,6 +20,12 @@ export interface SearchPerson {
   slug:           string;
   /** The person's bare handles on every platform, no '@'. */
   handles:        string[];
+  /**
+   * The merged row's bare handle. Unused by this client: kept only for tabs
+   * still running the bundle that matched on it (it throws without it).
+   * Remove once that bundle is gone, a day or so after this ships.
+   */
+  handle:         string;
   groupKey:       GroupKey;
   /** Always the real party, whatever the tenant groups by. */
   partyLabel:     string;

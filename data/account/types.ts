@@ -183,7 +183,7 @@ export interface AccountPageData {
   /** Platforms with data, in display order. The platform filter shows only
    *  when there is more than one. */
   platforms: SocialPlatform[];
-  /** Outside the guest view's top accounts (data/leaderboard.ts guestOpenIds):
+  /** Outside the guest view's top people (lib/guestAccess.ts):
    *  only visitors with full access may see the page. The same for every
    *  caller, so the response stays CDN-cacheable; the page applies it. */
   locked:   boolean;
