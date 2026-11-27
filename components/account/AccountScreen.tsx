@@ -21,6 +21,10 @@ import { HeroGlow } from './layout/HeroGlow';
 import { NotFoundScreen } from '@/components/status/NotFoundScreen';
 import { NoAccessScreen } from '@/components/status/NoAccessScreen';
 import { useFullAccess } from '@/hooks/useFullAccess';
+import { useAuth } from '@/hooks/useAuth';
+import { StickyUnlock } from '@/components/auth/StickyUnlock';
+import { LockedRangeInterstitial } from '@/components/auth/LockedRangeInterstitial';
+import { track } from '@/lib/analytics';
 import { BestPostsCard } from './posts/BestPostsCard';
 
 /**
@@ -45,7 +49,11 @@ export function AccountScreen({ handle }: Props) {
   const [platform, setPlatform] = useState<AccountPlatform>('all');
   const { data, loading, error, notFound } = useAccountPage(handle, range, platform);
   const fullAccess = useFullAccess();
+  const { isRegistered, email } = useAuth();
   const { isDesktop, isTablet, isMobile, widgetHeight } = useAccountLayout();
+  // Guests: a locked range opens the same interstitial and sign-up modal as on the dashboard
+  const [lockedRange, setLockedRange] = useState<TimeRange | null>(null);
+  const [unlockSignal, setUnlockSignal] = useState(0);
 
   if (notFound) return <NotFound handle={handle ?? ''} />;
   if (!data) {
@@ -64,74 +72,97 @@ export function AccountScreen({ handle }: Props) {
   const { profile, keyStats, period } = data;
 
   return (
-    <ScrollView
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={[styles.scroll, isMobile && styles.scrollMobile]}
-    >
-      <PageContainer style={styles.page}>
-        <DevLabel name="AccountScreen" />
-        <AccountPageHeader />
+    <>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.scroll, isMobile && styles.scrollMobile]}
+      >
+        <PageContainer style={styles.page}>
+          <DevLabel name="AccountScreen" />
+          <AccountPageHeader />
 
-        <View style={[styles.stack, isDesktop && styles.row]}>
-          {/* ── Side column ─────────────────────────────── */}
-          <View style={[styles.stack, isDesktop && styles.side, isTablet && styles.row]}>
-            <View style={isTablet ? styles.half : undefined}>
-              <ProfileCard profile={profile} height={widgetHeight} />
+          <View style={[styles.stack, isDesktop && styles.row]}>
+            {/* ── Side column ─────────────────────────────── */}
+            <View style={[styles.stack, isDesktop && styles.side, isTablet && styles.row]}>
+              <View style={isTablet ? styles.half : undefined}>
+                <ProfileCard profile={profile} height={widgetHeight} />
+              </View>
+              <View style={isTablet ? styles.half : undefined}>
+                <StandingsCard stats={keyStats} range={range} />
+              </View>
             </View>
-            <View style={isTablet ? styles.half : undefined}>
-              <StandingsCard stats={keyStats} range={range} />
-            </View>
-          </View>
 
-          {/* ── Main column ─────────────────────────────── */}
-          <View style={[styles.stack, isDesktop && styles.main]}>
-            <HeroGlow />
-            <OverviewPanel
-              range={range}
-              onRangeChange={setRange}
-              platform={platform}
-              onPlatformChange={setPlatform}
-              platforms={data.platforms}
-              kpis={period.kpis}
-              followerGrowth={period.followerGrowth}
-              compact={isMobile}
-              updating={loading}
-            />
+            {/* ── Main column ─────────────────────────────── */}
+            <View style={[styles.stack, isDesktop && styles.main]}>
+              <HeroGlow />
+              <OverviewPanel
+                range={range}
+                onRangeChange={setRange}
+                platform={platform}
+                onPlatformChange={setPlatform}
+                platforms={data.platforms}
+                kpis={period.kpis}
+                followerGrowth={period.followerGrowth}
+                compact={isMobile}
+                updating={loading}
+                fullAccess={fullAccess.allowed}
+                onLockedTap={r => {
+                  track('locked_range_tapped', { range: r });
+                  setLockedRange(r);
+                }}
+              />
 
-            {/* Dimmed while a new range loads; the old numbers stay up */}
-            <View style={[styles.stack, loading && styles.updating]}>
-              <View style={[styles.stack, isDesktop && styles.row]}>
-                <PerformanceCard
-                  radar={period.radar}
+              {/* Dimmed while a new range loads; the old numbers stay up */}
+              <View style={[styles.stack, loading && styles.updating]}>
+                <View style={[styles.stack, isDesktop && styles.row]}>
+                  <PerformanceCard
+                    radar={period.radar}
+                    politician={profile.politician}
+                    kpis={period.kpis}
+                    height={widgetHeight}
+                    style={isDesktop ? styles.half : undefined}
+                  />
+                  <ContentCard
+                    content={period.content}
+                    range={range}
+                    height={widgetHeight}
+                    style={isDesktop ? styles.half : undefined}
+                  />
+                </View>
+
+                <BestPostsCard
+                  posts={period.posts}
                   politician={profile.politician}
-                  kpis={period.kpis}
-                  height={widgetHeight}
-                  style={isDesktop ? styles.half : undefined}
-                />
-                <ContentCard
-                  content={period.content}
-                  range={range}
-                  height={widgetHeight}
-                  style={isDesktop ? styles.half : undefined}
+                  socials={profile.socials}
+                  benchmarks={data.postBenchmarksByPlatform}
                 />
               </View>
-
-              <BestPostsCard
-                posts={period.posts}
-                politician={profile.politician}
-                socials={profile.socials}
-                benchmarks={data.postBenchmarksByPlatform}
-              />
             </View>
           </View>
-        </View>
 
-        {/* Same site footer as the dashboard */}
-        <View style={styles.footer}>
-          <AppFooter />
-        </View>
-      </PageContainer>
-    </ScrollView>
+          {/* Same site footer as the dashboard */}
+          <View style={styles.footer}>
+            <AppFooter />
+          </View>
+        </PageContainer>
+      </ScrollView>
+
+      {/* No bar here: only the modals, opened from a locked range */}
+      <StickyUnlock
+        showBar={false}
+        isRegistered={isRegistered}
+        email={email}
+        waitlist={fullAccess.waitlist}
+        openSignal={unlockSignal}
+      />
+      <LockedRangeInterstitial
+        range={lockedRange}
+        onClose={() => setLockedRange(null)}
+        onUnlock={() => setUnlockSignal(n => n + 1)}
+        isWaitlist={fullAccess.waitlist != null}
+        onWaitlist={fullAccess.onWaitlist}
+      />
+    </>
   );
 }
 

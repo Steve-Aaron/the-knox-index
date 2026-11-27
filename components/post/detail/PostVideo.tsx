@@ -1,6 +1,7 @@
 import React, { createElement } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { VideoView, useVideoPlayer } from 'expo-video';
+import { INITIAL_VOLUME, startAtInitialVolume } from '@/lib/video';
 
 /**
  * PostVideo
@@ -21,6 +22,7 @@ interface Props {
 export function PostVideo({ uri, poster }: Props) {
   if (Platform.OS === 'web') {
     return createElement('video', {
+      ref:         startAtInitialVolume,
       src:         uri,
       poster,
       autoPlay:    true,
@@ -33,6 +35,9 @@ export function PostVideo({ uri, poster }: Props) {
 }
 
 function NativePostVideo({ uri }: { uri: string }) {
-  const player = useVideoPlayer(uri, p => p.play());
+  const player = useVideoPlayer(uri, p => {
+    p.volume = INITIAL_VOLUME;
+    p.play();
+  });
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls />;
 }

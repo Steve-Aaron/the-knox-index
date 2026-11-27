@@ -11,7 +11,8 @@ import type { PlatformFilter, SocialPlatform } from '@/lib/platforms';
  * -------------------
  * The platform filter as a row of circular logos: 'All', then one circle per
  * platform. A platform in the current view is drawn as a plain white mark;
- * one that is not is greyed out. 'All' lights every platform. Facebook and
+ * one that is not is greyed out. 'All' lights every platform. The selected
+ * circle, 'All' or one platform, has the indigo outline. Facebook and
  * Instagram follow, greyed and not pressable, until they are tracked.
  * Used on the dashboard and the account page.
  *
@@ -66,25 +67,26 @@ export function PlatformLogoFilter({ platforms, value, onChange, label = 'PLATFO
         accessibilityRole="button"
         accessibilityLabel="All platforms"
         accessibilityState={{ selected: allOn }}
-        style={({ pressed }) => [styles.circle, allOn ? styles.allOn : styles.off, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.circle, allOn ? styles.selected : styles.off, pressed && styles.pressed]}
       >
         <Text style={[styles.allText, allOn && styles.allTextOn]}>ALL</Text>
       </Pressable>
 
       {platforms.map(p => {
         const brand = BRAND[p];
-        const inView = allOn || value === p;
+        const selected = value === p;
+        const inView = allOn || selected;
         return (
           <Pressable
             key={p}
             onPress={() => onChange(p)}
             accessibilityRole="button"
             accessibilityLabel={brand.name}
-            accessibilityState={{ selected: value === p }}
+            accessibilityState={{ selected }}
             {...(Platform.OS === 'web' ? { title: brand.name } as any : {})}
             style={({ pressed }) => [
               styles.circle,
-              inView ? styles.on : styles.off,
+              selected ? styles.selected : inView ? styles.on : styles.off,
               pressed && styles.pressed,
             ]}
           >
@@ -151,7 +153,7 @@ const styles = StyleSheet.create({
     opacity:         0.35,
     ...Platform.select({ web: { cursor: 'not-allowed' } as any, default: {} }),
   },
-  allOn: {
+  selected: {
     backgroundColor: 'rgba(95,100,189,0.18)',
     borderColor:     accent.indigo,
   },

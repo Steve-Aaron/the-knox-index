@@ -9,17 +9,25 @@
  * Presentation only, like every guest limit: the data routes do not hide
  * anything from guests.
  *
+ * Also hands back the waitlist state the sign-up modal (StickyUnlock) needs,
+ * from the same access request, so a page does not ask the server twice.
+ *
  * One job: say whether the guest limits apply.
  */
 
 import { useTenant } from '@/hooks/useTenant';
 import { useTenantAccess } from '@/hooks/useTenantAccess';
 import { useRegisteredFlag } from '@/hooks/useRegisteredFlag';
+import type { WaitlistState } from '@/components/auth/StickyUnlock';
 
 export interface FullAccessState {
   /** True while a waitlist index is still asking the server. */
   loading: boolean;
   allowed: boolean;
+  /** For the sign-up modal on a waitlist index; null on a public one. */
+  waitlist:   WaitlistState | null;
+  /** Signed in on a waitlist index and still waiting (or turned down). */
+  onWaitlist: boolean;
 }
 
 export function useFullAccess(): FullAccessState {
@@ -27,6 +35,13 @@ export function useFullAccess(): FullAccessState {
   const access       = useTenantAccess();
   const isRegistered = useRegisteredFlag();
 
-  if (tenant.access.mode === 'waitlist') return { loading: access.loading, allowed: access.allowed };
-  return { loading: false, allowed: isRegistered };
+  if (tenant.access.mode !== 'waitlist') {
+    return { loading: false, allowed: isRegistered, waitlist: null, onWaitlist: false };
+  }
+  return {
+    loading:    access.loading,
+    allowed:    access.allowed,
+    waitlist:   { reason: access.reason, tenantName: tenant.brand.nameShort, onJoined: access.refresh },
+    onWaitlist: isRegistered && (access.reason === 'pending' || access.reason === 'denied'),
+  };
 }

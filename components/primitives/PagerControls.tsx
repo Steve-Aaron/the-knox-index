@@ -104,13 +104,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.015)',
     ...Platform.select({ web: { cursor: 'not-allowed' } as any, default: {} }),
   },
+  // Not textDim for the disabled state: that token is near-white (#FAFAFA)
+  // and would make the disabled button the bright one
   btnText: {
     fontFamily: font.bold,
     fontSize:   12,
-    color:      neutral.textMid,
+    color:      neutral.text,
     letterSpacing: 0.3,
   },
   btnTextDisabled: {
-    color: neutral.textDim,
+    color: neutral.textMid,
   },
 });
