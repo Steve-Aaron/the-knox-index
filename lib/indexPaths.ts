@@ -94,6 +94,10 @@ export function accountHref(slug: string): Href {
   return `/account/${encodeURIComponent(slug.replace(/^@/, ''))}` as Href;
 }
 
+export function affiliationHref(groupKey: string): Href {
+  return `/affiliation/${encodeURIComponent(groupKey)}` as Href;
+}
+
 let patched = false;
 
 /** Patches window.fetch so same-origin /api/ calls carry the current index. Idempotent. */

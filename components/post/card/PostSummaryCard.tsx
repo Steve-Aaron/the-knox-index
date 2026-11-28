@@ -47,6 +47,7 @@ interface Props {
   layout?:       'stacked' | 'narrow' | 'split';
   /** Prefixes the caption with '#rank'. */
   rank?:         number;
+  author?:       string;
   /** Platform mark in the corner. Omit to hide it. */
   platformIcon?: PostPlatformGlyph;
   /** No handler → the card is static (no hover, no press feedback). */
@@ -62,6 +63,7 @@ export function PostSummaryCard({
   colour,
   layout = 'stacked',
   rank,
+  author,
   platformIcon,
   onPress,
   accessibilityRole,
@@ -80,6 +82,13 @@ export function PostSummaryCard({
   // AI summary — falls back to nothing when missing so the layout stays tight
   const summary = post.summary ? (
     <Text style={styles.summary} numberOfLines={3}>{post.summary}</Text>
+  ) : null;
+
+  const authorRow = author ? (
+    <View style={styles.authorRow}>
+      <View style={[styles.authorDot, { backgroundColor: colour.glow }]} />
+      <Text style={[styles.author, { color: colour.glow }]} numberOfLines={1}>{author}</Text>
+    </View>
   ) : null;
 
   // Content styles (+ topics) — surface what kind of post this is
@@ -131,6 +140,7 @@ export function PostSummaryCard({
           <View style={styles.splitMain}>
             {captionRow}
             {summary}
+            {authorRow}
             {tags}
           </View>
           <View style={styles.splitSide}>
@@ -146,6 +156,7 @@ export function PostSummaryCard({
         <>
           {captionRow}
           {summary}
+          {authorRow}
           {tags}
           {/* Date + 4 stats: Views, Likes, Comments, Shares */}
           <View style={layout === 'narrow' ? styles.metaNarrow : styles.meta}>
@@ -216,6 +227,21 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     fontStyle: 'italic',
+  },
+  authorRow: {
+    flexDirection: 'row',
+    alignItems:    'center',
+    gap:           6,
+  },
+  authorDot: {
+    width:        6,
+    height:       6,
+    borderRadius: 3,
+  },
+  author: {
+    ...type.body,
+    fontSize:   13,
+    flexShrink: 1,
   },
   tags: {
     flexDirection: 'row',

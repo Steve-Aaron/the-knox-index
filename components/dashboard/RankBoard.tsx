@@ -27,7 +27,7 @@ import { leaderboardScore, viralityRatioFor, engagementRate, GUEST_OPEN_ROWS } f
  */
 interface Props {
   politicians:    Politician[];
-  activeId:       string;
+  activeId?:      string;
   headlineKey:    LeaderboardSortKey;
   timeRangeLabel: string;
   onSelect:       (id: string) => void;
@@ -43,7 +43,11 @@ interface Props {
   /** Engagement display reference rate (%). The engagement column tops out at
    *  min(this, 15%). Passed from the dashboard's current set. */
   engReference?:  number;
+  showSearch?:    boolean;
+  infoText?:      string;
 }
+
+const DEFAULT_INFO = 'Politicians ranked from highest to lowest by the selected score. Tap any row to see their full profile and recent posts in the panel to the right. Use the party chips to scope the leaderboard to a single party.';
 
 const LABELS: Record<ScoreKey, string> = {
   virality:    'Virality',
@@ -53,7 +57,7 @@ const LABELS: Record<ScoreKey, string> = {
   knoxFactor:  'Knox Factor',
 };
 
-export function RankBoard({ politicians, activeId, headlineKey, timeRangeLabel, onSelect, panelHeight, isRegistered = false, isLifetime = true, engReference = 15 }: Props) {
+export function RankBoard({ politicians, activeId, headlineKey, timeRangeLabel, onSelect, panelHeight, isRegistered = false, isLifetime = true, engReference = 15, showSearch = true, infoText = DEFAULT_INFO }: Props) {
   const tenant = useTenant();
   const [viewType, setViewType]       = useState<ViewType>('all');
   const [partyFilter, setPartyFilter] = useState<GroupKey | null>(null);
@@ -159,7 +163,7 @@ export function RankBoard({ politicians, activeId, headlineKey, timeRangeLabel, 
   return (
     <DashCard
       style={wrapStyle}
-      infoText="Politicians ranked from highest to lowest by the selected score. Tap any row to see their full profile and recent posts in the panel to the right. Use the party chips to scope the leaderboard to a single party."
+      infoText={infoText}
       infoTitle="Leaderboard"
     >
       <DevLabel name="RankBoard" />
@@ -186,14 +190,14 @@ export function RankBoard({ politicians, activeId, headlineKey, timeRangeLabel, 
           </View>
         )}
 
-        {politicians.length > 0 && (
+        {politicians.length > 0 && (showSearch || partyOptions.length > 1) && (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.partyRow}
           >
             {/* Leading search affordance — icon expands into an inline input */}
-            {searchOpen ? (
+            {!showSearch ? null : searchOpen ? (
               <View style={styles.searchBox}>
                 <FontAwesome6 name="magnifying-glass" size={12} color={neutral.textMid} />
                 <TextInput

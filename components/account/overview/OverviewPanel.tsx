@@ -28,6 +28,7 @@ interface Props {
   compact?:         boolean;
   /** A new range or platform is loading; the numbers shown are the old ones. */
   updating?:        boolean;
+  controls?:        React.ReactNode;
 }
 
 export function OverviewPanel({
@@ -40,6 +41,7 @@ export function OverviewPanel({
   followerGrowth,
   compact = false,
   updating = false,
+  controls,
 }: Props) {
   return (
     <View style={styles.wrap}>
@@ -47,6 +49,7 @@ export function OverviewPanel({
       {/* Mock phase: every range is open. Wire isRegistered + onLockedTap
           (as on the dashboard) once real data is behind registration. */}
       <TimeRangePicker value={range} onChange={onRangeChange} isRegistered />
+      {controls}
       {platforms.length > 1 ? (
         <PlatformLogoFilter
           platforms={(['tiktok', 'x'] as const).filter(p => platforms.includes(p))}

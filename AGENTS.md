@@ -47,7 +47,7 @@ The proxy handler lives at `app/api/mp/[...path]+api.ts` and forwards all method
 | 2. Data load performance | `data_loaded` (time_to_load_ms), `data_load_failed` |
 | 3. Politician engagement | `politician_selected`, `politician_dwell` (dwell_ms), `standings_group_changed` (group, old_group, rank, total) |
 | 4. Filter interactions | `filter_changed` (filter_type, old_value, new_value, result_count), `rising_topics_mode_changed` (mode, old_mode), `fastest_growing_mode_changed` (mode, old_mode) |
-| 5. Sort interactions | `sort_changed` (sort_key, old_sort_key) |
+| 5. Sort interactions | `sort_changed` (sort_key, old_sort_key, page — `'affiliation'` on the affiliation page) |
 | 6. Post card & video | `post_card_opened`, `video_opened`, `tiktok_link_tapped` |
 | 7. Registration funnel | `cta_bar_shown`, `cta_bar_tapped`, `unlock_modal_opened`, `registration_submit_attempted`, `registration_succeeded`, `registration_failed`, `locked_insights_cta`, `waitlist_modal_opened`, `waitlist_joined` |
 | 8. Error recovery | `error_recovered` (recovery_ms), `posts_error_shown`, `posts_error_recovered` |
@@ -97,8 +97,10 @@ One deployment serves several dashboards, one per path on `index.knox.digital`:
 - The path names the index on every site: `/uk` and `/worldleaders` are the
   dashboards; account pages are `/account/<slug>` on the index the tab came
   from (and move to the other index if the person is only there); `/` goes to
-  the tab's last index. Build links with `homeHref()` / `accountHref()` from
-  `lib/indexPaths.ts`. The page sends its index as `?tenant=` and
+ the tab's last index. Affiliation pages (one party on UK, one region on
+ World Leaders) are `/affiliation/<groupKey>` and resolve their index the
+ same way. Build links with `homeHref()` / `accountHref()` /
+ `affiliationHref()` from `lib/indexPaths.ts`. The page sends its index as `?tenant=` and
   `x-knox-tenant`; `guardTenant` still applies that index's access rules
 - One Knox Factor per person: someone on several indexes keeps the scores of
   their home index (lowest dashboard id) everywhere (`lib/sharedScores.ts`)
@@ -122,7 +124,20 @@ One deployment serves several dashboards, one per path on `index.knox.digital`:
   `pending` row from the waitlist form), approved in the admin panel. Guest
   limits are client-side, as on the UK index
 - `npm run check:tenants` guards host routing, access rules, gate leaks and
-  region coverage. Run it with the other checks
+ region coverage. Run it with the other checks
+
+### Affiliation page
+
+- `/affiliation/<groupKey>`: the account page widgets fed with one group's
+ members added up. Data from `GET /api/affiliation-page?group=&range=&platform=`
+ (`lib/affiliationPage.ts` holds the pure maths)
+- Group Knox Factor = the mean of its members' Knox Factors; the standings
+ rank groups by that mean. KPIs are the members' range totals summed; the
+ radar is the mean of member scores per platform
+- The leader is the member typed `party_leader` / `prime_minister` with the
+ most followers; none on World Leaders (no account types there)
+- The member leaderboard is the dashboard `RankBoard` (`showSearch={false}`)
+ with the same guest limit as the dashboard
 
 ### Adding and removing people
 

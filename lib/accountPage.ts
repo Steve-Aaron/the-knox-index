@@ -30,6 +30,8 @@ import { toTweetData, type RawTweet } from '@/lib/xPosts';
 /** One row of buildAccountPagePostsSQL. */
 export interface BQAccountPagePostRow {
   postId:       string;
+  profile?:     string | null;
+  personId?:    string | null;
   period:       'current' | 'previous';
   caption:      string | null;
   videoSummary: string | null;
@@ -369,7 +371,18 @@ function buildKpis(current: BQAccountPagePostRow[], followers: number): AccountK
   };
 }
 
-function toAccountPost(row: BQAccountPagePostRow, followers: number): AccountPost {
+export function buildContent(
+  current: BQAccountPagePostRow[],
+  previous: BQAccountPagePostRow[],
+): AccountPeriodData['content'] {
+  return {
+    type:     buildBreakdown(current, previous, CONTENT_TAGS.type),
+    subjects: buildBreakdown(current, previous, subjectTags(current)),
+    styles:   buildBreakdown(current, previous, CONTENT_TAGS.styles),
+  };
+}
+
+export function toAccountPost(row: BQAccountPagePostRow, followers: number): AccountPost {
   return {
     id:             row.postId,
     platform:       row.platform ?? 'tiktok',
@@ -393,7 +406,7 @@ function toAccountPost(row: BQAccountPagePostRow, followers: number): AccountPos
 }
 
 /** Best posts return at most this many (by views), to keep lifetime responses small. */
-const MAX_POSTS = 500;
+export const MAX_POSTS = 500;
 
 export function buildPeriod(
   politician: Politician,
@@ -417,11 +430,7 @@ export function buildPeriod(
     // Filled in by the route, which reads the follower snapshots
     followerGrowth: null,
     radar,
-    content: {
-      type:     buildBreakdown(current, previous, CONTENT_TAGS.type),
-      subjects: buildBreakdown(current, previous, subjectTags(current)),
-      styles:   buildBreakdown(current, previous, CONTENT_TAGS.styles),
-    },
+    content: buildContent(current, previous),
     posts: [...current]
       .sort((a, b) => b.views - a.views)
       .slice(0, MAX_POSTS)

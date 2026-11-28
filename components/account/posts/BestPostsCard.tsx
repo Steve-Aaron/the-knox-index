@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AccountWidget } from '@/components/account/layout/AccountWidget';
 import { WidgetHeader } from '@/components/account/layout/WidgetHeader';
@@ -12,7 +12,7 @@ import type { AccountPost, SocialPlatform, SocialProfile } from '@/data/account/
 import { AdvancedFilterButton } from '@/components/dashboard/AdvancedFilterButton';
 import { AdvancedFilterPanel } from '@/components/dashboard/AdvancedFilterPanel';
 import type { FieldId } from '@/lib/advancedFilters';
-import { PLATFORM_META } from '../platforms';
+import { PLATFORM_META, socialsOf } from '../platforms';
 import { SocialLinks } from '../profile/SocialLinks';
 import { BestPostsFilters } from './BestPostsFilters';
 import { PostInsightModal } from './PostInsightModal';
@@ -32,8 +32,9 @@ import { useBestPosts } from './useBestPosts';
 interface Props {
   posts:      AccountPost[];
   /** Author of every post — colours the cards and fills the modal identity. */
-  politician: Politician;
-  socials:    SocialProfile[];
+  politician?: Politician;
+  authorOf?:  (post: AccountPost) => Politician | undefined;
+  socials?:   SocialProfile[];
   /** Per platform; each post is compared with its own platform's posts. */
   benchmarks?: Partial<Record<SocialPlatform, PostBenchmarks | null>>;
 }
@@ -45,16 +46,18 @@ const FILTER_FIELDS: FieldId[] = [
   'caption', 'views', 'likes', 'comments', 'shares', 'saves', 'engagementRate', 'postDate',
 ];
 
-export function BestPostsCard({ posts, politician, socials, benchmarks }: Props) {
+export function BestPostsCard({ posts, politician, authorOf, socials, benchmarks }: Props) {
+  const authorFor = (post: AccountPost) => authorOf?.(post) ?? politician;
+  const attributed = useMemo(() => posts.filter(p => authorFor(p)), [posts, politician, authorOf]);
   const {
     visible, sortKey, setSortKey, minViews, setMinViews, minLikes, setMinLikes, rules, setRules,
-  } = useBestPosts(posts);
+  } = useBestPosts(attributed);
   const [filterOpen, setFilterOpen] = useState(false);
   const [shown, setShown] = useState(PAGE_SIZE);
   /** Index into `visible` of the post open in the modal. */
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const { isMobile } = useAccountLayout();
-  const colour = colourFor(politician.groupKey);
+  const openAuthor = openIndex != null && visible[openIndex] ? authorFor(visible[openIndex]) : undefined;
 
   // New data or filters → back to the first page.
   useEffect(() => {
@@ -106,7 +109,8 @@ export function BestPostsCard({ posts, politician, socials, benchmarks }: Props)
             <PostSummaryCard
               key={post.id}
               post={post}
-              colour={colour}
+              colour={colourFor(authorFor(post)!.groupKey)}
+              author={authorOf ? authorFor(post)!.name : undefined}
               layout={isMobile ? 'narrow' : 'split'}
               platformIcon={PLATFORM_META[post.platform].icon}
               onPress={() => setOpenIndex(i)}
@@ -125,19 +129,23 @@ export function BestPostsCard({ posts, politician, socials, benchmarks }: Props)
         </Pressable>
       ) : null}
 
-      <View style={styles.socials}>
-        <SocialLinks socials={socials} />
-      </View>
+      {socials ? (
+        <View style={styles.socials}>
+          <SocialLinks socials={socials} />
+        </View>
+      ) : null}
 
-      <PostInsightModal
-        posts={visible}
-        index={openIndex}
-        onIndexChange={setOpenIndex}
-        onClose={() => setOpenIndex(null)}
-        politician={politician}
-        socials={socials}
-        benchmarks={benchmarks}
-      />
+      {openAuthor ? (
+        <PostInsightModal
+          posts={visible}
+          index={openIndex}
+          onIndexChange={setOpenIndex}
+          onClose={() => setOpenIndex(null)}
+          politician={openAuthor}
+          socials={authorOf ? socialsOf(openAuthor) : socials ?? []}
+          benchmarks={benchmarks}
+        />
+      ) : null}
     </AccountWidget>
   );
 }

@@ -24,13 +24,16 @@ import { RadarLegend, type LegendItem } from './RadarLegend';
 interface Props {
   radar:      AccountPeriodData['radar'];
   /** Feeds the shared FollowerQualityFlag. */
-  politician: Politician;
+  politician?: Politician;
   /** Period KPIs — the flag's ratio is avgViewsPerPost / followers. */
   kpis:       AccountKpis;
   height?:    number;
   /** Layout from the parent, e.g. flex share in a row. */
   style?:     ViewStyle;
+  infoText?:  string;
 }
+
+const ACCOUNT_INFO = 'Each axis is scored 0–100 relative to every tracked account. Compare platforms to see where this account is strongest.';
 
 const AXES: RadarAxis<RadarAxisKey>[] = [
   { key: 'virality',   label: 'Virality',    desc: 'Avg views per follower' },
@@ -43,7 +46,7 @@ const AXES: RadarAxis<RadarAxisKey>[] = [
 /** Largest the radar gets, so it never dominates a wide card. */
 const MAX_CHART_SIZE = 400;
 
-export function PerformanceCard({ radar, politician, kpis, height, style }: Props) {
+export function PerformanceCard({ radar, politician, kpis, height, style, infoText = ACCOUNT_INFO }: Props) {
   const [chartWidth, onChartLayout] = useLayoutWidth();
   const chartSize = Math.min(chartWidth, MAX_CHART_SIZE);
 
@@ -62,7 +65,7 @@ export function PerformanceCard({ radar, politician, kpis, height, style }: Prop
     <AccountWidget
       height={height}
       style={style}
-      infoText="Each axis is scored 0–100 relative to every tracked account. Compare platforms to see where this account is strongest."
+      infoText={infoText}
     >
       <WidgetHeader title="Performance" />
 
@@ -78,11 +81,13 @@ export function PerformanceCard({ radar, politician, kpis, height, style }: Prop
         {chartSize > 0 ? <RadarChart axes={AXES} series={series} size={chartSize} /> : null}
       </View>
 
-      <FollowerQualityFlag
-        politician={politician}
-        sample={{ avgViews: kpis.avgViewsPerPost, postCount: kpis.posts }}
-        flagsOnly
-      />
+      {politician ? (
+        <FollowerQualityFlag
+          politician={politician}
+          sample={{ avgViews: kpis.avgViewsPerPost, postCount: kpis.posts }}
+          flagsOnly
+        />
+      ) : null}
     </AccountWidget>
   );
 }

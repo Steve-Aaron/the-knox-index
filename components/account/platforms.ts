@@ -1,5 +1,6 @@
 import { accent, knox } from '@/theme/colors';
-import type { SocialPlatform } from '@/data/account/types';
+import type { Politician } from '@/data/types';
+import type { SocialPlatform, SocialProfile } from '@/data/account/types';
 import type { PostPlatformGlyph } from '@/components/post/card/PostPlatformIcon';
 
 /**
@@ -21,3 +22,11 @@ export const PLATFORM_META: Record<SocialPlatform, PlatformMeta> = {
 
 /** Stable display order. */
 export const PLATFORM_ORDER: SocialPlatform[] = ['tiktok', 'x'];
+
+export function socialsOf(p: Politician): SocialProfile[] {
+  return (p.platforms ?? []).map(pr => ({
+    platform: pr.platform,
+    handle:   `@${pr.handle.replace(/^@/, '')}`,
+    url:      pr.url,
+  }));
+}

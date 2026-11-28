@@ -378,19 +378,29 @@ export function prevRangeDateFilter(range: Range): string {
  * Used by /api/account-page. Handle must be pre-sanitised with sanitiseHandle().
  */
 export function buildAccountPagePostsSQL(dashboardId: number, handle: string, range: Range, limit = 3000): string {
-  const safe     = sanitiseHandle(handle);
+  return accountPagePostsSQL(dashboardId, [handle], range, limit);
+}
+
+export function buildGroupPagePostsSQL(dashboardId: number, handles: string[], range: Range, limit = 10000): string {
+  return accountPagePostsSQL(dashboardId, handles, range, limit);
+}
+
+function accountPagePostsSQL(dashboardId: number, handles: string[], range: Range, limit: number): string {
+  const safe     = [...new Set(handles.map(sanitiseHandle).filter(Boolean))];
+  if (safe.length === 0) throw new Error('accountPagePostsSQL: no handles');
   const POST_WEB = postWeb(dashboardId);
   const current  = rangeDateFilter(range);
   return `
   WITH p AS (
     SELECT *
     FROM ${POST_WEB}
-    WHERE LTRIM(profile, '@') = '${safe}'
+    WHERE LTRIM(profile, '@') IN (${safe.map(h => `'${h}'`).join(', ')})
       AND ${excludeHidden('profile')}
       AND ((${current}) OR (${prevRangeDateFilter(range)}))
   )
   SELECT
     CAST(p.postId AS STRING) AS postId,
+    LOWER(LTRIM(p.profile, '@')) AS profile,
     IF(${current}, 'current', 'previous') AS period,
     p.caption,
     p.videoSummary,
