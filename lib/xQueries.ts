@@ -74,24 +74,48 @@ const ENG = (p: string) =>
  * One row per X account on the dashboard, in BQAccountRow shape. Lifetime
  * totals come from the posts we hold (twitter.accountMetrics splits its
  * figures across partial daily rows, so it is not a reliable single source).
+ *
+ * `daysAgo` moves the Knox Factor inputs back in time, as buildAccountsSQL()
+ * does for TikTok: lifetime totals over the posts made before that day, the
+ * 7- and 28-day post counts ending that day, and followers from the latest
+ * snapshot within two days before it (snapshots were not daily before
+ * November 2026). No snapshot there → 0 followers. Post figures are today's,
+ * as no history of them is kept. 0 = now.
  */
-export function buildXAccountsSQL(dashboardId: number, range: Range): string {
+export function buildXAccountsSQL(dashboardId: number, range: Range, daysAgo = 0): string {
   const inRange = rangeDateFilter(range);
+  const days    = Math.max(0, Math.floor(daysAgo));
+  const asOf    = days ? `DATE_SUB(CURRENT_DATE(), INTERVAL ${days} DAY)` : 'CURRENT_DATE()';
+  // Posts that existed on the day; today every post counts
+  const made    = days ? `postDate < ${asOf}` : 'TRUE';
+  const lastDays = (n: number) => days
+    ? `postDate >= DATE_SUB(${asOf}, INTERVAL ${n} DAY) AND ${made}`
+    : `postDate >= DATE_SUB(CURRENT_DATE(), INTERVAL ${n} DAY)`;
+  const followers = days ? 'pf.totalFollowers' : 'a.followersCount';
+  const pastFollowers = days ? `,
+  pf AS (
+    SELECT pageId, ARRAY_AGG(totalFollowers ORDER BY dateUpdated DESC LIMIT 1)[OFFSET(0)] AS totalFollowers
+    FROM ${X('accountMetrics')}
+    WHERE totalFollowers IS NOT NULL
+      AND pageId IN (SELECT author_id FROM links)
+      AND dateUpdated BETWEEN DATE_SUB(${asOf}, INTERVAL 2 DAY) AND ${asOf}
+    GROUP BY pageId
+  )` : '';
   return `
-  WITH ${xBaseCtes(dashboardId)},
+  WITH ${xBaseCtes(dashboardId)}${pastFollowers},
   agg AS (
     SELECT
       authorId,
-      COUNT(*)                                              AS totalPosts,
-      SUM(COALESCE(likes, 0))                               AS totalLikes,
-      SUM(COALESCE(views, 0))                               AS totalViews,
-      SUM(COALESCE(replies, 0))                             AS totalComments,
-      SUM(COALESCE(retweets, 0) + COALESCE(quotes, 0))      AS totalShares,
-      SUM(COALESCE(bookmarks, 0))                           AS totalSaves,
-      SUM(${ENG('own')})                                    AS lifetimePostInteractions,
+      COUNTIF(${made})                                      AS totalPosts,
+      SUM(IF(${made}, COALESCE(likes, 0), 0))               AS totalLikes,
+      SUM(IF(${made}, COALESCE(views, 0), 0))               AS totalViews,
+      SUM(IF(${made}, COALESCE(replies, 0), 0))             AS totalComments,
+      SUM(IF(${made}, COALESCE(retweets, 0) + COALESCE(quotes, 0), 0)) AS totalShares,
+      SUM(IF(${made}, COALESCE(bookmarks, 0), 0))           AS totalSaves,
+      SUM(IF(${made}, ${ENG('own')}, 0))                    AS lifetimePostInteractions,
       COUNTIF(postDate = CURRENT_DATE())                    AS postsToday,
-      COUNTIF(postDate >= DATE_SUB(CURRENT_DATE(), INTERVAL 7 DAY))  AS postsThisWeek,
-      COUNTIF(postDate >= DATE_SUB(CURRENT_DATE(), INTERVAL 28 DAY)) AS postsLast28d,
+      COUNTIF(${lastDays(7)})                               AS postsThisWeek,
+      COUNTIF(${lastDays(28)})                              AS postsLast28d,
       COUNTIF(${inRange})                                   AS postsInRange,
       SUM(IF(${inRange}, COALESCE(views, 0), 0))            AS viewsInRange,
       SUM(IF(${inRange}, COALESCE(likes, 0), 0))            AS likesInRange,
@@ -120,7 +144,7 @@ export function buildXAccountsSQL(dashboardId: number, range: Range): string {
     pe.location.constituency                  AS person_constituency,
     pe.location.latitude                      AS person_latitude,
     pe.location.longitude                     AS person_longitude,
-    COALESCE(a.followersCount, 0)             AS totalFollowers,
+    COALESCE(${followers}, 0)                 AS totalFollowers,
     COALESCE(a.followingCount, 0)             AS totalFollowing,
     COALESCE(g.totalPosts, 0)                 AS totalPosts,
     COALESCE(g.totalLikes, 0)                 AS totalLikes,
@@ -146,7 +170,8 @@ export function buildXAccountsSQL(dashboardId: number, range: Range): string {
   FROM links l
   JOIN ${X('account')} a ON a.authorId = l.author_id
   JOIN ${META('person')} pe ON pe.person_id = l.person_id AND pe.is_active
-  LEFT JOIN agg g ON g.authorId = a.authorId
+  LEFT JOIN agg g ON g.authorId = a.authorId${days ? `
+  LEFT JOIN pf ON pf.pageId = a.authorId` : ''}
   ORDER BY name
 `;
 }
