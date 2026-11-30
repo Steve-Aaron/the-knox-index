@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AccountWidget } from '@/components/account/layout/AccountWidget';
 import { WidgetHeader } from '@/components/account/layout/WidgetHeader';
+import { WidgetEmpty } from '@/components/account/layout/WidgetEmpty';
 import { useAccountLayout } from '@/components/account/layout/accountLayout';
 import { PostSummaryCard } from '@/components/post/card/PostSummaryCard';
 import { accent, colourFor, glass, neutral } from '@/theme/colors';
@@ -98,7 +99,12 @@ export function BestPostsCard({ posts, politician, socials, benchmarks }: Props)
         fields={FILTER_FIELDS}
       />
 
-      {visible.length === 0 ? (
+      {posts.length === 0 ? (
+        <WidgetEmpty
+          title="No posts yet"
+          body="Best-performing posts will appear here once the account has tracked posts."
+        />
+      ) : visible.length === 0 ? (
         <Text style={styles.empty}>No posts match these filters.</Text>
       ) : (
         <View style={styles.list}>

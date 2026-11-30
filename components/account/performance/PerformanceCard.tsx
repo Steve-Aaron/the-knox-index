@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { AccountWidget } from '@/components/account/layout/AccountWidget';
 import { WidgetHeader } from '@/components/account/layout/WidgetHeader';
+import { WidgetEmpty } from '@/components/account/layout/WidgetEmpty';
 import { RadarChart, type RadarAxis, type RadarSeries } from '@/components/charts/radar/RadarChart';
 import { FollowerQualityFlag } from '@/components/dashboard/FollowerQualityFlag';
 import { InfoTip } from '@/components/primitives/InfoTip';
@@ -18,6 +19,7 @@ import { RadarLegend, type LegendItem } from './RadarLegend';
  * ----------------
  * Radar comparing the account's platforms on the five score axes, plus a
  * low-reach callout underneath when the follower-quality threshold is met.
+ * No posts in the period → an empty state instead of a radar of zeros.
  *
  * One job: show how the account performs, per platform.
  */
@@ -66,23 +68,32 @@ export function PerformanceCard({ radar, politician, kpis, height, style }: Prop
     >
       <WidgetHeader title="Performance" />
 
-      <View style={styles.subheader}>
-        <View style={styles.kickerRow}>
-          <Kicker tone="dim">Performance radar</Kicker>
-          <InfoTip text="Virality is views per follower, Activity is posting frequency, Eng. % is interactions per view, Followers is audience size, Knox Factor is the composite." />
-        </View>
-        <RadarLegend items={legend} />
-      </View>
+      {kpis.posts === 0 ? (
+        <WidgetEmpty
+          title="No performance data"
+          body="The radar will appear once the account has tracked posts."
+        />
+      ) : (
+        <>
+          <View style={styles.subheader}>
+            <View style={styles.kickerRow}>
+              <Kicker tone="dim">Performance radar</Kicker>
+              <InfoTip text="Virality is views per follower, Activity is posting frequency, Eng. % is interactions per view, Followers is audience size, Knox Factor is the composite." />
+            </View>
+            <RadarLegend items={legend} />
+          </View>
 
-      <View style={styles.chartArea} onLayout={onChartLayout}>
-        {chartSize > 0 ? <RadarChart axes={AXES} series={series} size={chartSize} /> : null}
-      </View>
+          <View style={styles.chartArea} onLayout={onChartLayout}>
+            {chartSize > 0 ? <RadarChart axes={AXES} series={series} size={chartSize} /> : null}
+          </View>
 
-      <FollowerQualityFlag
-        politician={politician}
-        sample={{ avgViews: kpis.avgViewsPerPost, postCount: kpis.posts }}
-        flagsOnly
-      />
+          <FollowerQualityFlag
+            politician={politician}
+            sample={{ avgViews: kpis.avgViewsPerPost, postCount: kpis.posts }}
+            flagsOnly
+          />
+        </>
+      )}
     </AccountWidget>
   );
 }
