@@ -4,6 +4,7 @@ import type { TweetData } from '@/data/types';
 import { glass, neutral } from '@/theme/colors';
 import { radius } from '@/theme/spacing';
 import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
+import { startAtInitialVolume } from '@/lib/video';
 
 /**
  * TweetMedia
@@ -42,7 +43,7 @@ export function TweetMedia({ media, height = 220 }: { media: Media[]; height?: n
       return (
         <View key={m.url} style={[styles.tile, style]}>
           {React.createElement('video', {
-            src: playable.url, controls: true, autoPlay: true, playsInline: true, loop: playable.type === 'gif',
+            ref: startAtInitialVolume, src: playable.url, controls: true, autoPlay: true, playsInline: true, loop: playable.type === 'gif',
             style: { width: '100%', height: '100%', objectFit: 'contain', background: '#000' },
           })}
         </View>

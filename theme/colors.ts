@@ -27,6 +27,12 @@ export const brand = {
    */
   productGradient:          ['#1F1D1D', '#1F1D1D', '#35393B'] as const,
   productGradientLocations: [0, 0.75, 1] as const,
+  /** Wordmark gradient — horizontal, left-to-right (Figma 'Gradient/Logo'). */
+  logoGradient: [
+    { offset: 0,    color: '#fea15e' },
+    { offset: 0.47, color: '#df3991' },
+    { offset: 1,    color: '#674a8b' },
+  ] as const,
   black:    '#1F1D1D',
   grey:     '#7C919A',
   darkGrey: '#4D575C',
@@ -60,7 +66,7 @@ export const party = {
   dup:          { base: '#D46A4C', glow: '#F09879' },
   sinnfein:     { base: '#326760', glow: '#5FA095' },
   alliance:     { base: '#E84393', glow: '#F18FBE' },   // magenta (off the crowded warm/orange end; distinct from Lib Dem + DUP)
-  restore:      { base: '#0B2545', glow: '#35527D' },   // confirmed (Restore navy)
+  restore:      { base: '#134870', glow: '#3A6FA0' },   // Restore Britain (set by Steve); glow is a lighter tint of the base
   sdlp:         { base: '#2EA84F', glow: '#74D38E' },   // PLACEHOLDER — replace with brand hex
   uup:          { base: '#5BA3DC', glow: '#93C7EC' },   // PLACEHOLDER
   tuv:          { base: '#FFFFFF', glow: '#E4E4EC' },   // white
@@ -137,6 +143,18 @@ export const trend = {
   down: knox.secondaryOrange,
   /** Negative pp deltas in the content table. */
   downPp: '#FF4F6E',
+} as const;
+
+/**
+ * Verdict colours for good / borderline / bad readings (the reach flag).
+ * Distinct hues on purpose: accent.mint and accent.amber are both brand
+ * oranges, which cannot tell a healthy reading from a warning.
+ * Green and red match the trend arrows and negative deltas.
+ */
+export const status = {
+  good: trend.up,
+  warn: '#F2B437',
+  bad:  trend.downPp,
 } as const;
 
 /**

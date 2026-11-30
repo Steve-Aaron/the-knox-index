@@ -18,6 +18,7 @@ import type { GroupKey } from '@/theme/colors';
 import { spacing, radius } from '@/theme/spacing';
 import { type } from '@/theme/typography';
 import { track } from '@/lib/analytics';
+import { INITIAL_VOLUME, startAtInitialVolume } from '@/lib/video';
 import { StyleChip } from '@/components/primitives/StyleChip';
 
 /**
@@ -62,6 +63,7 @@ function WebVideoPlayer({ uri, onPlayStarted }: { uri: string; onPlayStarted: ()
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    startAtInitialVolume(el);
     const handler = () => onPlayStarted();
     el.addEventListener('play', handler, { once: true });
     return () => el.removeEventListener('play', handler);
@@ -92,6 +94,7 @@ function NativeVideoPlayer({ uri, onPlayStarted }: { uri: string; onPlayStarted:
   const firedRef = useRef(false);
   const player = useVideoPlayer(uri, p => {
     p.loop = false;
+    p.volume = INITIAL_VOLUME;
     p.play();
   });
 

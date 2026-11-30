@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { AccountWidget } from '@/components/account/layout/AccountWidget';
 import { WidgetHeader } from '@/components/account/layout/WidgetHeader';
+import { WidgetEmpty } from '@/components/account/layout/WidgetEmpty';
 import { RadarChart, type RadarAxis, type RadarSeries } from '@/components/charts/radar/RadarChart';
 import { FollowerQualityFlag } from '@/components/dashboard/FollowerQualityFlag';
 import { InfoTip } from '@/components/primitives/InfoTip';
@@ -9,7 +10,7 @@ import { Kicker } from '@/components/ui/Kicker';
 import { useLayoutWidth } from '@/hooks/useLayoutWidth';
 import { spacing } from '@/theme/spacing';
 import type { Politician } from '@/data/types';
-import type { AccountKpis, AccountPeriodData, RadarAxisKey } from '@/data/account/types';
+import type { AccountPeriodData, RadarAxisKey } from '@/data/account/types';
 import { PLATFORM_META, PLATFORM_ORDER } from '../platforms';
 import { RadarLegend, type LegendItem } from './RadarLegend';
 
@@ -17,7 +18,8 @@ import { RadarLegend, type LegendItem } from './RadarLegend';
  * PerformanceCard
  * ----------------
  * Radar comparing the account's platforms on the five score axes, plus a
- * low-reach callout underneath when the follower-quality threshold is met.
+ * low-reach callout underneath when a platform's reach is flagged.
+ * No posts in the period → an empty state instead of a radar of zeros.
  *
  * One job: show how the account performs, per platform.
  */
@@ -25,8 +27,8 @@ interface Props {
   radar:      AccountPeriodData['radar'];
   /** Feeds the shared FollowerQualityFlag. */
   politician: Politician;
-  /** Period KPIs — the flag's ratio is avgViewsPerPost / followers. */
-  kpis:       AccountKpis;
+  /** The period's posts, for the reach check. */
+  posts:      AccountPeriodData['posts'];
   height?:    number;
   /** Layout from the parent, e.g. flex share in a row. */
   style?:     ViewStyle;
@@ -43,7 +45,7 @@ const AXES: RadarAxis<RadarAxisKey>[] = [
 /** Largest the radar gets, so it never dominates a wide card. */
 const MAX_CHART_SIZE = 400;
 
-export function PerformanceCard({ radar, politician, kpis, height, style }: Props) {
+export function PerformanceCard({ radar, politician, posts, height, style }: Props) {
   const [chartWidth, onChartLayout] = useLayoutWidth();
   const chartSize = Math.min(chartWidth, MAX_CHART_SIZE);
 
@@ -58,14 +60,13 @@ export function PerformanceCard({ radar, politician, kpis, height, style }: Prop
     };
   }, [radar]);
 
-  return (
-    <AccountWidget
-      height={height}
-      style={style}
-      infoText="Each axis is scored 0–100 relative to every tracked account. Compare platforms to see where this account is strongest."
-    >
-      <WidgetHeader title="Performance" />
-
+  const body = posts.length === 0 ? (
+    <WidgetEmpty
+      title="No performance data"
+      body="The radar will appear once the account has tracked posts."
+    />
+  ) : (
+    <>
       <View style={styles.subheader}>
         <View style={styles.kickerRow}>
           <Kicker tone="dim">Performance radar</Kicker>
@@ -78,16 +79,39 @@ export function PerformanceCard({ radar, politician, kpis, height, style }: Prop
         {chartSize > 0 ? <RadarChart axes={AXES} series={series} size={chartSize} /> : null}
       </View>
 
-      <FollowerQualityFlag
-        politician={politician}
-        sample={{ avgViews: kpis.avgViewsPerPost, postCount: kpis.posts }}
-        flagsOnly
-      />
+      <FollowerQualityFlag politician={politician} posts={posts} flagsOnly />
+    </>
+  );
+
+  return (
+    <AccountWidget
+      height={height}
+      style={style}
+      infoText="Each axis is scored 0–100 relative to every tracked account. Compare platforms to see where this account is strongest."
+    >
+      <WidgetHeader title="Performance" />
+      {/* Fixed height (desktop): everything under the header scrolls, so a tall
+          radar plus the reach flags never clip. Omit height to grow with content. */}
+      {height != null ? (
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+          {body}
+        </ScrollView>
+      ) : (
+        <View style={styles.body}>{body}</View>
+      )}
     </AccountWidget>
   );
 }
 
 const styles = StyleSheet.create({
+  scroll: {
+    flex:      1,
+    minHeight: 0,
+  },
+  body: {
+    gap:      spacing.base,
+    flexGrow: 1,
+  },
   subheader: {
     flexDirection:  'row',
     alignItems:     'center',

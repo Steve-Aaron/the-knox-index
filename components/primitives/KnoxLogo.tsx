@@ -1,6 +1,7 @@
 import React, { useId } from 'react';
 import { View, StyleSheet, Platform, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Stop, Path } from 'react-native-svg';
+import { brand } from '@/theme/colors';
 
 /**
  * KnoxLogo
@@ -43,9 +44,7 @@ export function KnoxLogo({ width = 120, style, color }: Props) {
         {!color && (
           <Defs>
             <LinearGradient id={gradId} x1="0" y1="134.67" x2={VIEW_W} y2="134.67" gradientUnits="userSpaceOnUse">
-              <Stop offset="0"    stopColor="#fea15e" />
-              <Stop offset="0.47" stopColor="#df3991" />
-              <Stop offset="1"    stopColor="#674a8b" />
+              {brand.logoGradient.map(s => <Stop key={s.offset} offset={s.offset} stopColor={s.color} />)}
             </LinearGradient>
           </Defs>
         )}

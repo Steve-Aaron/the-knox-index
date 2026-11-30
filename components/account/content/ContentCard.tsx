@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native
 import { AccountWidget } from '@/components/account/layout/AccountWidget';
 import { useAccountLayout } from '@/components/account/layout/accountLayout';
 import { WidgetHeader } from '@/components/account/layout/WidgetHeader';
+import { WidgetEmpty } from '@/components/account/layout/WidgetEmpty';
 import { SegmentedControl, type Segment } from '@/components/primitives/SegmentedControl';
 import { neutral } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
@@ -24,7 +25,7 @@ import { useSliceHighlight } from './useSliceHighlight';
  * share one highlighted slice: hover previews it, press pins it. With a
  * fixed height (desktop) everything under the header scrolls as one, so the
  * card matches Performance; otherwise it grows. On mobile the ranked list
- * comes before the donut.
+ * comes before the donut. No posts in the period → an empty state.
  *
  * One job: compose the content breakdown for the chosen dimension.
  */
@@ -101,7 +102,12 @@ export function ContentCard({ content, range, height, style }: Props) {
       : null,
   ].filter(Boolean) as string[];
 
-  const body = (
+  const body = breakdown.totalPosts === 0 ? (
+    <WidgetEmpty
+      title="No content data"
+      body="Content subjects will appear here once posts are tracked."
+    />
+  ) : (
     <>
       <ContentSummary breakdown={breakdown} />
       {fewPosts ? table : isMobile ? <>{table}{donut}</> : <>{donut}{table}</>}
@@ -119,7 +125,9 @@ export function ContentCard({ content, range, height, style }: Props) {
         kicker="Content types / subjects / styles"
         kickerColor={neutral.textMid}
         title="Content"
-        right={<SegmentedControl segments={segments} value={dimension} onChange={setDimension} />}
+        right={segments.length > 0
+          ? <SegmentedControl segments={segments} value={dimension} onChange={setDimension} />
+          : undefined}
       />
       {height != null ? (
         <ScrollView style={styles.scroll} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
@@ -138,7 +146,8 @@ const styles = StyleSheet.create({
     minHeight: 0,
   },
   body: {
-    gap: spacing.base,
+    flexGrow: 1, // lets the empty state centre in the fixed-height card
+    gap:      spacing.base,
   },
   note: {
     ...type.body,

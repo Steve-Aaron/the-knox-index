@@ -1,16 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Pressable } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { AuthScreen } from '@/components/auth/AuthScreen';
 import { MagicLinkForm } from '@/components/auth/MagicLinkForm';
 import { GoogleSignInButton } from '@/components/primitives/GoogleSignInButton';
 import { LabeledInput } from '@/components/primitives/LabeledInput';
 import { PrimaryButton } from '@/components/primitives/PrimaryButton';
 import { useMagicLinkCompletion } from '@/hooks/useMagicLinkCompletion';
+import { useAccessLinkSignIn } from '@/hooks/useAccessLinkSignIn';
 import { useRegisteredFlag } from '@/hooks/useRegisteredFlag';
+import { safeReturnPath } from '@/lib/returnPath';
 import { neutral, glass } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { font } from '@/theme/typography';
+import { homeHref } from '@/lib/indexPaths';
 
 /**
  * LoginScreen  (/login)
@@ -18,7 +21,11 @@ import { font } from '@/theme/typography';
  * Two jobs, one URL:
  *   1. Normal visit  → magic link form + Google sign-in
  *   2. Magic link landing — Firebase email links point here; the completion
- *      hook consumes the link, mints the session cookie, and redirects home
+ *      hook consumes the link, mints the session cookie, and redirects
+ *
+ * `?next=` (lib/returnPath.ts) is where every way of signing in ends up: the
+ * page the visitor was turned away from, e.g. an account page. Without it,
+ * home.
  *
  * Composed of: AuthScreen (frame) + MagicLinkForm + GoogleSignInButton +
  * useMagicLinkCompletion (link landing).
@@ -61,13 +68,22 @@ function CrossDeviceEmailPrompt({ onSubmit }: { onSubmit: (email: string) => voi
 }
 
 export default function LoginScreen() {
-  const { status, error, submitEmail } = useMagicLinkCompletion();
+  const magic  = useMagicLinkCompletion();
+  // Waitlist approval emails land here with ?access=… (one click, no code).
+  const access = useAccessLinkSignIn();
+  const { submitEmail } = magic;
+  const status = access.status !== 'idle' ? access.status : magic.status;
+  const error  = access.status === 'error' ? access.error : magic.error;
   const isRegistered = useRegisteredFlag();
+  const { next } = useLocalSearchParams<{ next?: string }>();
+  const returnTo = safeReturnPath(next);
 
-  // Session cookie is set — land on the dashboard fully signed in.
+  // Session cookie is set: land where the visitor was going (?next=), else on
+  // the index they signed in from. The magic link carries both (?tenant=,
+  // ?next=), since a new tab remembers nothing.
   useEffect(() => {
-    if (status === 'done') router.replace('/');
-  }, [status]);
+    if (status === 'done') router.replace((returnTo ?? homeHref()) as Href);
+  }, [status, returnTo]);
 
   const copy = {
     kicker:   'SIGN IN',
@@ -99,14 +115,16 @@ export default function LoginScreen() {
       {/* Already signed in (e.g. bookmarked /login) — offer the way home.
           The form stays available below for switching accounts. */}
       {isRegistered && (
-        <Pressable onPress={() => router.replace('/')} style={styles.signedInBanner}>
-          <Text style={styles.signedInText}>You're already signed in — go to the dashboard →</Text>
+        <Pressable onPress={() => router.replace((returnTo ?? homeHref()) as Href)} style={styles.signedInBanner}>
+          <Text style={styles.signedInText}>
+            You're already signed in — {returnTo ? 'continue' : 'go to the dashboard'} →
+          </Text>
         </Pressable>
       )}
       {status === 'error' && error ? <Text style={styles.error}>{error}</Text> : null}
-      <MagicLinkForm />
+      <MagicLinkForm returnTo={returnTo ?? undefined} />
       <OrDivider />
-      <GoogleSignInButton />
+      <GoogleSignInButton redirectTo={returnTo ?? undefined} />
       <Pressable onPress={() => router.push('/forgot-password')} style={styles.footerLink}>
         <Text style={styles.footerText}>Forgotten your password?</Text>
       </Pressable>

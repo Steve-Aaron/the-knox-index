@@ -31,6 +31,8 @@ interface Props {
   /** Label text. */
   label?:    string;
   style?:    ViewStyle | ViewStyle[];
+  /** Page to open once signed in; the current index's home by default. */
+  redirectTo?: string;
 }
 
 /** Official 4-colour Google "G", drawn on a 48×48 grid. */
@@ -50,6 +52,7 @@ export function GoogleSignInButton({
   onPress,
   label = 'Continue with Google',
   style,
+  redirectTo,
 }: Props) {
   const [busy, setBusy] = React.useState(false);
 
@@ -70,7 +73,7 @@ export function GoogleSignInButton({
 
       await establishSession(idToken);
       // Reload so useAuth and friends re-hydrate from the new cookie.
-      window.location.assign(homeHref());
+      window.location.assign(redirectTo ?? homeHref());
     } catch (err) {
       console.error('[GoogleSignInButton] Sign-in failed', err);
       setBusy(false);

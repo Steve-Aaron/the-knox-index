@@ -36,11 +36,14 @@ import { signTweetMedia } from '@/lib/xPosts';
 import { mergeByPerson } from '@/lib/platformMerge';
 import { alignScoresToHome } from '@/lib/sharedScores';
 import { parsePlatformFilter } from '@/lib/platforms';
+import { guestOpenPeople, personKey } from '@/lib/guestAccess';
 import { followerSnapshots, mergeByPerson as mergeGrowth } from '@/lib/followerGrowth';
 import type { Politician } from '@/data/types';
 
 export async function GET(request: Request): Promise<Response> {
-  const { tenant, denied } = await guardTenant(request);
+  // The account page is NOT part of the open guest view: its per-account data
+  // is refused on a waitlist tenant unless the caller is approved.
+  const { tenant, denied } = await guardTenant(request, { requireFullAccess: true });
   if (denied) return denied;
   const dashboardId = tenant.dashboardId;
 
@@ -59,10 +62,15 @@ export async function GET(request: Request): Promise<Response> {
     //    No recent posts are needed here, so the transformer gets none.
     //    Plus every TikTok account on the Knox Factor inputs from a week ago,
     //    for the profile card's 'vs prev. week' trend.
-    const [tiktokRows, xRows, tiktokWeekAgoRows] = await Promise.all([
+    //    Plus the week's accounts on each platform for the guest lock, which
+    //    is always judged on the week (the same queries as /api/search, so
+    //    BigQuery's result cache usually answers them).
+    const [tiktokRows, xRows, tiktokWeekAgoRows, tiktokWeekRows, xWeekRows] = await Promise.all([
       query<BQAccountRow>(buildAccountsSQL(dashboardId, range)),
       xEnabled ? query<BQAccountRow>(buildXAccountsSQL(dashboardId, range)) : Promise.resolve([] as BQAccountRow[]),
       query<BQAccountRow>(buildAccountsSQL(dashboardId, range, 7)),
+      range === 'week' ? null : query<BQAccountRow>(buildAccountsSQL(dashboardId, 'week')),
+      range === 'week' || !xEnabled ? null : query<BQAccountRow>(buildXAccountsSQL(dashboardId, 'week')),
     ]);
     // People also on another index keep their home index's scores (lib/sharedScores.ts)
     const [tiktokAll, xAll] = await Promise.all([
@@ -80,6 +88,14 @@ export async function GET(request: Request): Promise<Response> {
     const samePerson = (p: Politician) => hit.personId ? p.personId === hit.personId : p.id === hit.id;
     const tiktokRow = tiktokAll.find(samePerson);
     const xRow      = xAll.find(samePerson);
+
+    // Guests may open only the people the guest leaderboard shows (lib/guestAccess.ts)
+    const guestOpen = await guestOpenPeople(
+      tenant,
+      transformToPoliticians(tiktokWeekRows ?? tiktokRows, [], tenant.grouping.mode, 'tiktok'),
+      transformToPoliticians(xWeekRows ?? xRows, [], tenant.grouping.mode, 'x'),
+    );
+    const locked = !guestOpen.has(personKey(hit));
 
     const available: SocialPlatform[] = [...(tiktokRow ? ['tiktok' as const] : []), ...(xRow ? ['x' as const] : [])];
     const platform: AccountPlatform =
@@ -147,6 +163,7 @@ export async function GET(request: Request): Promise<Response> {
     const body: AccountPageApiResponse = {
       profile:   buildProfile(politician, all, lastPostDate, knoxDeltaVsPrev),
       platforms: available,
+      locked,
       keyStats,
       period,
     };

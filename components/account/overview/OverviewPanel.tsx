@@ -28,6 +28,10 @@ interface Props {
   compact?:         boolean;
   /** A new range or platform is loading; the numbers shown are the old ones. */
   updating?:        boolean;
+  /** Full access: every range is open. Guests get the dashboard's guest ranges. */
+  fullAccess:       boolean;
+  /** A guest tapped a locked range. */
+  onLockedTap:      (range: TimeRange) => void;
 }
 
 export function OverviewPanel({
@@ -40,13 +44,13 @@ export function OverviewPanel({
   followerGrowth,
   compact = false,
   updating = false,
+  fullAccess,
+  onLockedTap,
 }: Props) {
   return (
     <View style={styles.wrap}>
       <DevLabel name="OverviewPanel" />
-      {/* Mock phase: every range is open. Wire isRegistered + onLockedTap
-          (as on the dashboard) once real data is behind registration. */}
-      <TimeRangePicker value={range} onChange={onRangeChange} isRegistered />
+      <TimeRangePicker value={range} onChange={onRangeChange} isRegistered={fullAccess} onLockedTap={onLockedTap} />
       {platforms.length > 1 ? (
         <PlatformLogoFilter
           platforms={(['tiktok', 'x'] as const).filter(p => platforms.includes(p))}

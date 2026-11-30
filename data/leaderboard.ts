@@ -17,6 +17,22 @@ import type { Politician, LeaderboardSortKey } from './types';
 export const GUEST_OPEN_ROWS = 5;
 
 /**
+ * Ids of the accounts a guest may open: the guest leaderboard's default view,
+ * i.e. the top GUEST_OPEN_ROWS by Knox Factor among accounts that posted in
+ * range. Pass the week's TikTok accounts. The header search and the account
+ * page both read it, so a row search shows as open always opens.
+ */
+export function guestOpenIds(politicians: Politician[]): Set<string> {
+  return new Set(
+    politicians
+      .filter(p => p.totals.postsInRange > 0)
+      .sort((a, b) => b.scores.knoxFactor - a.scores.knoxFactor)
+      .slice(0, GUEST_OPEN_ROWS)
+      .map(p => p.id),
+  );
+}
+
+/**
  * The value the leaderboard ranks and displays for a given sort key.
  *
  * SINGLE source of scoring: virality / engagement / frequency / followers /

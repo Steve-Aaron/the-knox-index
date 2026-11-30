@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { DevLabel } from '@/components/primitives/DevLabel';
 import { useLayoutWidth } from '@/hooks/useLayoutWidth';
@@ -13,9 +13,13 @@ import { KpiStat } from './KpiStat';
  * ---------
  * The headline numbers for the selected range + platform, including
  * followers gained over the period. One row of equal columns: the figures
- * shrink to fit the cell before anything wraps, and only below
- * MIN_COLUMN do the rest wrap onto a second row. A single centred column on
+ * shrink to fit the cell before anything wraps, and only when a cell gets
+ * too narrow for them at MIN_FIGURE do the rest wrap onto a second row. A single centred column on
  * mobile.
+ *
+ * Every figure shares one size, set by the longest figure seen so far, so the
+ * row never wraps a long value ('+452.3K') and does not jump in size when the
+ * period changes back to shorter values.
  *
  * One job: lay out the KPI set.
  */
@@ -68,8 +72,10 @@ const KPI_DEFS: KpiDef[] = [
 /** Figure size bounds; it scales with the cell in between. */
 const MAX_FIGURE = 56;
 const MIN_FIGURE = 22;
-/** A cell at least this wide keeps every KPI on one row. */
+/** Narrowest cell; a long figure can ask for more (see minColumn). */
 const MIN_COLUMN = 88;
+/** Width of one character of the mono face (with its -1 letter spacing), in em, plus a margin. */
+const CHAR_EM = 0.66;
 const GAP = spacing.md;
 
 function fmtSince(iso: string): string {
@@ -79,24 +85,37 @@ function fmtSince(iso: string): string {
 export function KpiStrip({ kpis, followerGrowth = null, compact = false }: Props) {
   const [width, onLayout] = useLayoutWidth();
   const n = KPI_DEFS.length;
-  const columns = Math.max(1, Math.min(n, Math.floor((width + GAP) / (MIN_COLUMN + GAP))));
+
+  const valueOf = (key: KpiKey): number | null =>
+    key === 'newFollowers' ? followerGrowth?.gained ?? null : kpis[key];
+
+  // Longest figure now, and the longest seen while this strip is mounted
+  const chars = Math.max(...KPI_DEFS.map(def => {
+    const v = valueOf(def.key);
+    return v == null ? 'n/a'.length : def.format(v).length;
+  }));
+  const [maxChars, setMaxChars] = useState(chars);
+  if (chars > maxChars) setMaxChars(chars);
+  const figureEm = Math.max(chars, maxChars) * CHAR_EM;
+
+  // A column must fit the longest figure at the smallest size, else it wraps
+  const minColumn = Math.max(MIN_COLUMN, Math.ceil(MIN_FIGURE * figureEm));
+  const columns = Math.max(1, Math.min(n, Math.floor((width + GAP) / (minColumn + GAP))));
   const cellWidth = (width - GAP * (columns - 1)) / columns;
-  // A 6-character figure like '135.6K' is about 3.7em wide in the mono face
-  const figure = Math.round(Math.max(MIN_FIGURE, Math.min(MAX_FIGURE, cellWidth / 4)));
+  const figure = Math.round(Math.max(MIN_FIGURE, Math.min(MAX_FIGURE, cellWidth / figureEm)));
   // All on one row: the cells share it equally and cannot spill over (fixed
   // pixel widths from a rounded measurement could overshoot by a fraction
   // and wrap the last one). Narrower: fixed-width cells wrap in columns.
   const oneRow = width === 0 || columns === n;
   const cell = oneRow ? styles.cellShare : { width: Math.floor(cellWidth) };
 
-  const valueOf = (key: KpiKey): number | null =>
-    key === 'newFollowers' ? followerGrowth?.gained ?? null : kpis[key];
-
   const sublabelOf = (def: KpiDef): string | undefined => {
     if (def.key !== 'newFollowers') return def.sublabel;
     if (!followerGrowth) return 'no count at the start of the period';
     const pct = followerGrowth.pct * 100;
-    return `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}% since ${fmtSince(followerGrowth.since)}`;
+    // Below 0.01% it would read '+0.00%': no line at all says it better
+    if (Math.abs(pct) < 0.01) return undefined;
+    return `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}% since ${fmtSince(followerGrowth.since)}`;
   };
 
   return (

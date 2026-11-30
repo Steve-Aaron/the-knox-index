@@ -195,7 +195,7 @@ LEFT JOIN (
 | `followerChange` | INT64, nullable | Daily follower delta (positive = growth) |
 | `totalFollowers` | INT64 | Follower count as of the snapshot (the accounts list prefers `account.totalFollowers`) |
 
-Fields such as `postsThisWeek`, `postsInRange` and `viewsInRange` in API responses are not columns; they are computed live with `COUNT(*)` / `SUM()` subqueries over `post` grouped by profile.
+Fields such as `postsThisWeek`, `postsInRange` and `viewsInRange` in API responses are not columns; they are computed live in `buildAccountsSQL` by one pass over `post` grouped by profile, with `COUNTIF()` / `SUM(IF(...))` per window (7 days, 28 days, the selected range, lifetime).
 
 ### 4.4 `accountType`
 
