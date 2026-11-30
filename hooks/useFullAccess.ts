@@ -18,6 +18,7 @@
 import { useTenant } from '@/hooks/useTenant';
 import { useTenantAccess } from '@/hooks/useTenantAccess';
 import { useRegisteredFlag } from '@/hooks/useRegisteredFlag';
+import { useWaitlistJoined } from '@/hooks/useWaitlistJoined';
 import type { WaitlistState } from '@/components/auth/StickyUnlock';
 
 export interface FullAccessState {
@@ -26,7 +27,8 @@ export interface FullAccessState {
   allowed: boolean;
   /** For the sign-up modal on a waitlist index; null on a public one. */
   waitlist:   WaitlistState | null;
-  /** Signed in on a waitlist index and still waiting (or turned down). */
+  /** On a waitlist index and still waiting (or turned down): signed in, or
+   *  signed out but joined from this browser. */
   onWaitlist: boolean;
 }
 
@@ -34,6 +36,7 @@ export function useFullAccess(): FullAccessState {
   const tenant       = useTenant();
   const access       = useTenantAccess();
   const isRegistered = useRegisteredFlag();
+  const { joinedEmail, markJoined } = useWaitlistJoined(tenant.id);
 
   if (tenant.access.mode !== 'waitlist') {
     return { loading: false, allowed: isRegistered, waitlist: null, onWaitlist: false };
@@ -41,7 +44,14 @@ export function useFullAccess(): FullAccessState {
   return {
     loading:    access.loading,
     allowed:    access.allowed,
-    waitlist:   { reason: access.reason, tenantName: tenant.brand.nameShort, onJoined: access.refresh },
-    onWaitlist: isRegistered && (access.reason === 'pending' || access.reason === 'denied'),
+    waitlist:   {
+      reason:      access.reason,
+      tenantName:  tenant.brand.nameShort,
+      joinedEmail: isRegistered ? null : joinedEmail,
+      onJoined:    (email: string | null) => { if (email && !isRegistered) markJoined(email); return access.refresh(); },
+    },
+    onWaitlist: !access.allowed && (
+      isRegistered ? (access.reason === 'pending' || access.reason === 'denied') : !!joinedEmail
+    ),
   };
 }

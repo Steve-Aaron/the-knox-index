@@ -19,7 +19,8 @@
 
 import { generateMagicLink } from '@/lib/firebaseAdmin';
 import { BRAND } from '@/brand/constants';
-import { loginHref } from '@/lib/returnPath';
+import { tenantFromRequest } from '@/lib/tenantRequest';
+import { safeReturnPath } from '@/lib/returnPath';
 
 const BREVO_API_KEY = process.env.BREVO_API_KEY ?? '';
 const BREVO_BASE    = 'https://api.brevo.com/v3';
@@ -86,7 +87,15 @@ export async function POST(request: Request): Promise<Response> {
     // surfaces as a clean 500 rather than a generic Vercel error.
     let link: string;
     try {
-      link = await generateMagicLink(email, `${baseUrl}${loginHref(body?.returnTo)}`);
+      // The link opens in a new tab, which has no memory of the index the
+      // person signed up on, so the index rides along in the link. /login
+      // reads ?tenant= (lib/indexPaths.ts) and returns them there: a World
+      // Leaders sign-up lands back on World Leaders and its waitlist form.
+      // A safe ?next= (lib/returnPath.ts) takes them to the page they asked for.
+      const params = new URLSearchParams({ tenant: tenantFromRequest(request).id });
+      const next = safeReturnPath(body?.returnTo);
+      if (next) params.set('next', next);
+      link = await generateMagicLink(email, `${baseUrl}/login?${params}`);
     } catch (err: any) {
       console.error('[/api/auth/request] Firebase link generation failed', err?.message ?? err);
       return Response.json({ error: 'Sign-in link generation failed' }, { status: 500 });

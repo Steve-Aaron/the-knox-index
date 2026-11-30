@@ -32,6 +32,7 @@ import { StickyUnlock } from '@/components/auth/StickyUnlock';
 import { TenantGate } from '@/components/auth/TenantGate';
 import { LockedInsights } from '@/components/dashboard/LockedInsights';
 import { useTenantAccess } from '@/hooks/useTenantAccess';
+import { useWaitlistJoined } from '@/hooks/useWaitlistJoined';
 import { HeaderNav } from '@/components/primitives/HeaderNav';
 import { PageContainer } from '@/components/primitives/PageContainer';
 import { SquareButton } from '@/components/primitives/SquareButton';
@@ -212,8 +213,18 @@ function DashboardScreenInner() {
   const politicianTimerKey = 'politician_dwell';
   const rankedRef          = useRef<typeof ranked>([] as any);
   const sortKeyRef         = useRef<LeaderboardSortKey>(sortKey);
+  const hasFullAccessRef   = useRef(false);
 
   const handleSetActiveId = useCallback((id: string) => {
+    // Signed-out / guest: a profile's full breakdown is gated, so a tap must
+    // say so rather than silently doing nothing. Raise the sign-in prompt with
+    // profile-specific copy and leave the locked detail closed.
+    if (id && !hasFullAccessRef.current) {
+      track('locked_profile_tapped', { politician_id: id });
+      setUnlockContext('Sign in to see this profile in full.');
+      setUnlockSignal(n => n + 1);
+      return;
+    }
     // Emit dwell for the politician that's leaving, enriched with name + party
     const previousId = activeIdRef.current;
     if (previousId) {
@@ -276,13 +287,27 @@ function DashboardScreenInner() {
   const access        = useTenantAccess();
   const isWaitlist    = tenant.access.mode === 'waitlist';
   const hasFullAccess = isWaitlist ? access.allowed : isRegistered;
+  // Waitlist sign-ups give an email on the site and never sign in until the
+  // approval email does it for them, so this browser remembers that they asked.
+  const { joinedEmail, markJoined } = useWaitlistJoined(tenant.id);
   const waitlist      = isWaitlist
-    ? { reason: access.reason, tenantName: tenant.brand.nameShort, onJoined: access.refresh }
+    ? {
+        reason:      access.reason,
+        tenantName:  tenant.brand.nameShort,
+        joinedEmail: isRegistered ? null : joinedEmail,
+        onJoined:    (email: string | null) => { if (email && !isRegistered) markJoined(email); return access.refresh(); },
+      }
     : null;
-  const onWaitlist    = isWaitlist && isRegistered && (access.reason === 'pending' || access.reason === 'denied');
+  const onWaitlist    = isWaitlist && !hasFullAccess && (
+    isRegistered ? (access.reason === 'pending' || access.reason === 'denied') : !!joinedEmail
+  );
   // Bumped to open the sign-up / waitlist modal from locked panels
   const [unlockSignal, setUnlockSignal] = useState(0);
-  const openUnlock = () => setUnlockSignal(n => n + 1);
+  const [unlockContext, setUnlockContext] = useState<string | null>(null);
+  const openUnlock = (context: string | null = null) => {
+    setUnlockContext(context);
+    setUnlockSignal(n => n + 1);
+  };
   const isAdmin = useIsAdmin();
 
   // Post feed sort is lifted here so it can drive the API's ORDER BY (the
@@ -415,8 +440,9 @@ function DashboardScreenInner() {
   }, [ranked]);
 
   // Keep refs in sync so handleSetActiveId always reads current values.
-  rankedRef.current   = ranked;
-  sortKeyRef.current  = sortKey;
+  rankedRef.current        = ranked;
+  sortKeyRef.current       = sortKey;
+  hasFullAccessRef.current = hasFullAccess;
 
   // active: the explicitly selected politician, or the #1 ranked as default display.
   // activePoliticianName is ONLY non-null when the user has tapped a specific row.
@@ -800,6 +826,7 @@ function DashboardScreenInner() {
           email={authEmail}
           waitlist={waitlist}
           openSignal={unlockSignal}
+          openContext={unlockContext}
         />
       </SafeAreaView>
 

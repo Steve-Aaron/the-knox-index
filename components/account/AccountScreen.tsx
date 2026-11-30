@@ -118,7 +118,7 @@ export function AccountScreen({ handle }: Props) {
                   <PerformanceCard
                     radar={period.radar}
                     politician={profile.politician}
-                    kpis={period.kpis}
+                    posts={period.posts}
                     height={widgetHeight}
                     style={isDesktop ? styles.half : undefined}
                   />

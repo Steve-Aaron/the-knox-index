@@ -7,11 +7,13 @@ import { GoogleSignInButton } from '@/components/primitives/GoogleSignInButton';
 import { LabeledInput } from '@/components/primitives/LabeledInput';
 import { PrimaryButton } from '@/components/primitives/PrimaryButton';
 import { useMagicLinkCompletion } from '@/hooks/useMagicLinkCompletion';
+import { useAccessLinkSignIn } from '@/hooks/useAccessLinkSignIn';
 import { useRegisteredFlag } from '@/hooks/useRegisteredFlag';
 import { safeReturnPath } from '@/lib/returnPath';
 import { neutral, glass } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { font } from '@/theme/typography';
+import { homeHref } from '@/lib/indexPaths';
 
 /**
  * LoginScreen  (/login)
@@ -66,14 +68,21 @@ function CrossDeviceEmailPrompt({ onSubmit }: { onSubmit: (email: string) => voi
 }
 
 export default function LoginScreen() {
-  const { status, error, submitEmail } = useMagicLinkCompletion();
+  const magic  = useMagicLinkCompletion();
+  // Waitlist approval emails land here with ?access=… (one click, no code).
+  const access = useAccessLinkSignIn();
+  const { submitEmail } = magic;
+  const status = access.status !== 'idle' ? access.status : magic.status;
+  const error  = access.status === 'error' ? access.error : magic.error;
   const isRegistered = useRegisteredFlag();
   const { next } = useLocalSearchParams<{ next?: string }>();
   const returnTo = safeReturnPath(next);
 
-  // Session cookie is set — land where the visitor was going, fully signed in.
+  // Session cookie is set: land where the visitor was going (?next=), else on
+  // the index they signed in from. The magic link carries both (?tenant=,
+  // ?next=), since a new tab remembers nothing.
   useEffect(() => {
-    if (status === 'done') router.replace((returnTo ?? '/') as Href);
+    if (status === 'done') router.replace((returnTo ?? homeHref()) as Href);
   }, [status, returnTo]);
 
   const copy = {
@@ -106,7 +115,7 @@ export default function LoginScreen() {
       {/* Already signed in (e.g. bookmarked /login) — offer the way home.
           The form stays available below for switching accounts. */}
       {isRegistered && (
-        <Pressable onPress={() => router.replace((returnTo ?? '/') as Href)} style={styles.signedInBanner}>
+        <Pressable onPress={() => router.replace((returnTo ?? homeHref()) as Href)} style={styles.signedInBanner}>
           <Text style={styles.signedInText}>
             You're already signed in — {returnTo ? 'continue' : 'go to the dashboard'} →
           </Text>
