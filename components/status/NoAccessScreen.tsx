@@ -1,13 +1,16 @@
 import React, { useEffect } from 'react';
+import { usePathname } from 'expo-router';
 import { TintedLinkButton } from '@/components/primitives/TintedLinkButton';
 import { track } from '@/lib/analytics';
+import { loginHref } from '@/lib/returnPath';
 import { StatusScreen } from './StatusScreen';
 
 /**
  * NoAccessScreen
  * ---------------
  * 'No access' body for a page this visitor's view does not include, e.g. an
- * account outside the guest top 5. Offers home and the log-in page.
+ * account outside the guest top 5. Offers home and the log-in page, which
+ * comes back here once signed in.
  *
  * One job: tell the visitor they cannot see this page, and how to.
  */
@@ -17,6 +20,8 @@ interface Props {
 }
 
 export function NoAccessScreen({ subject }: Props) {
+  const path = usePathname();
+
   useEffect(() => {
     track('no_access_shown', { subject });
   }, [subject]);
@@ -32,7 +37,7 @@ export function NoAccessScreen({ subject }: Props) {
       actions={
         <>
           <TintedLinkButton label="Back to home" tone="muted" href="/" onPress={tapped('home')} />
-          <TintedLinkButton label="Log in" href="/login" onPress={tapped('login')} />
+          <TintedLinkButton label="Log in" href={loginHref(path)} onPress={tapped('login')} />
         </>
       }
     />

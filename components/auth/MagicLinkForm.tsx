@@ -26,9 +26,11 @@ interface Props {
   buttonLabel?: string;
   /** Called after the link is sent successfully. */
   onSent?: (email: string) => void;
+  /** Page the emailed link returns to once signed in (lib/returnPath.ts). */
+  returnTo?: string;
 }
 
-export function MagicLinkForm({ buttonLabel = 'Email me a sign-in link', onSent }: Props) {
+export function MagicLinkForm({ buttonLabel = 'Email me a sign-in link', onSent, returnTo }: Props) {
   const [email, setEmail] = useState('');
   const [state, setState] = useState<ButtonState>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +47,7 @@ export function MagicLinkForm({ buttonLabel = 'Email me a sign-in link', onSent 
     track('magic_link_requested', { source: 'magic_link_form' });
 
     try {
-      await requestMagicLink(trimmed);
+      await requestMagicLink(trimmed, returnTo);
       setSent(true);
       track('magic_link_sent');
       onSent?.(trimmed);

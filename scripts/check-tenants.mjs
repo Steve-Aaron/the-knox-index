@@ -11,6 +11,8 @@
  *   4. REGION COVERAGE  — every account on a region-grouped dashboard has a
  *                         country mapping (needs BigQuery; skipped without creds)
  *
+ * Plus smaller pure checks (globe, number format, search, sign-in return path).
+ *
  * Run: node --experimental-strip-types scripts/check-tenants.mjs   (npm run check:tenants)
  * Exit: 0 = clean, 1 = a check failed.
  */
@@ -23,6 +25,7 @@ import { projectGlobe, buildLandPath, placeMarkerCard, clampPhi, wrapLambda } fr
 import { fmtCount } from '../lib/format.ts';
 import { searchIndex } from '../lib/search.ts';
 import { dataCacheHeaders } from '../lib/cacheHeaders.ts';
+import { safeReturnPath, loginHref } from '../lib/returnPath.ts';
 import { WORLD_RINGS } from '../data/../lib/world-geometry.ts';
 
 let failures = 0;
@@ -253,6 +256,18 @@ console.log('\nHeader search');
   expect(names('@benward'), 'Ben Ward',  "finds an X-only person, '@' ignored");
   expect(names('lopez'),    'Ana Lopez', 'still finds by name');
 }
+
+console.log('\nSign-in return path');
+expect(safeReturnPath('/account/andy-burnham'), '/account/andy-burnham', 'an account page is kept');
+expect(safeReturnPath('/uk?group=labour'),      '/uk?group=labour',      'a query string is kept');
+expect(safeReturnPath('https://evil.com'),      null, 'another origin is dropped');
+expect(safeReturnPath('//evil.com'),            null, "'//host' is dropped");
+expect(safeReturnPath('/\\evil.com'),           null, "'/\\host' is dropped");
+expect(safeReturnPath('javascript:alert(1)'),   null, 'a scheme is dropped');
+expect(safeReturnPath('/login?next=/uk'),       null, '/login itself is dropped (no loop)');
+expect(safeReturnPath(['/uk']),                 null, 'a repeated query param is dropped');
+expect(loginHref('/account/a b'),               '/login?next=%2Faccount%2Fa%20b', 'loginHref encodes the path');
+expect(loginHref('//evil.com'),                 '/login', 'loginHref drops an unsafe path');
 
 console.log(failures === 0 ? '\n✓ Tenant checks passed\n' : `\n✗ ${failures} tenant check(s) failed\n`);
 process.exit(failures === 0 ? 0 : 1);

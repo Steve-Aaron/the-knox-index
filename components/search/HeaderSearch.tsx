@@ -24,7 +24,8 @@ import { font, weight } from '@/theme/typography';
  *             one flat ranked list
  *
  * Data scope is the server's: /api/search runs the tenant guard. Guests see
- * accounts outside the leaderboard's top 5 locked, plus a register prompt.
+ * accounts outside the leaderboard's top 5 locked, plus a register prompt; a
+ * locked account opens on its 'No access' page.
  * Enter opens the highlighted row, else the best match.
  *
  * One job: turn a query into navigation.
@@ -93,10 +94,10 @@ export function HeaderSearch({ variant, autoFocus, onClose }: Props) {
     });
 
     close();
-    if (isLocked(hit))           router.push('/login');
-    else if (hit.type === 'person') router.push(accountHref(hit.person.slug));
+    // A locked account opens too: its page shows 'No access' with a way to log in
+    if (hit.type === 'person') router.push(accountHref(hit.person.slug));
     // navigate, not push: reuse the home screen if it is already in the stack.
-    else                         router.navigate({ pathname: '/', params: { group: hit.group.key } });
+    else router.navigate({ pathname: '/', params: { group: hit.group.key } });
   };
 
   const onRegister = () => {
