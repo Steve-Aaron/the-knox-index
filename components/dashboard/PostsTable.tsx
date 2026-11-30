@@ -909,8 +909,11 @@ function PostCard({ post, index, benchmarks, onPress, drag, isActive, compact, a
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 
-const CARD_H  = POST_DETAIL_HEIGHT;                // card height = viewport window
+const CARD_H  = POST_DETAIL_HEIGHT;
 const GAP = 40 ; // set the gap between the snapping elements
+/** Cards the desktop window shows; the half card says there is more below. */
+const VISIBLE_CARDS = 2.5;
+const LIST_H = VISIBLE_CARDS * CARD_H + Math.floor(VISIBLE_CARDS) * GAP;
 
 const styles = StyleSheet.create({
   wrap: { overflow: 'hidden' },
@@ -1046,8 +1049,8 @@ const styles = StyleSheet.create({
   polPillText: { ...type.caption, color: accent.indigo, fontSize: 12 },
   polPillClose: { ...type.caption, color: accent.indigo, fontSize: 16, lineHeight: 14 },
 
-  // List — exactly one card visible at a time; snapping handles navigation
-  list: { height: CARD_H },
+  // List — VISIBLE_CARDS cards in view; snapping lands each scroll on a card's top
+  list: { height: LIST_H },
   listCompact: { maxHeight: 2400 },  // on mobile: show up to ~4 cards, scroll freely
   listContent: { paddingBottom: spacing.sm },
   skeletonList: { gap: spacing.sm, paddingBottom: spacing.sm },
@@ -1091,7 +1094,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 
-  // Card — fixed to CARD_H so it fills the list window exactly; one card = one view
+  // Card — fixed to CARD_H, so the window always cuts the last visible card in half
   postCard: {
     flexDirection: 'row',
     alignItems: 'stretch',
