@@ -13,7 +13,6 @@ import { Redirect } from 'expo-router';
 import { homeHref } from '@/lib/indexPaths';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
 import { PoliticianDetailPanel } from '@/components/dashboard/PoliticianDetailPanel';
 import { SummaryPanel } from '@/components/dashboard/SummaryPanel';
 import { RankBoard } from '@/components/dashboard/RankBoard';
@@ -342,21 +341,6 @@ function DashboardScreenInner() {
     const t = setTimeout(() => setHeroReady(true), 650);
     return () => clearTimeout(t);
   }, [loadingDone, heroReady]);
-
-  // Header search → '/?group=<key>': apply the group filter once the dashboard
-  // has rendered, scroll to the feed, then drop the param so picking the same
-  // group again still fires. Unknown keys are ignored.
-  const { group: groupParam } = useLocalSearchParams<{ group?: string }>();
-  useEffect(() => {
-    if (!groupParam || !heroReady) return;
-    if (politicians.some(p => p.groupKey === groupParam)) {
-      track('party_filter_changed', { party: groupParam, source: 'search' });
-      setGroupFilter(groupParam as GroupKey);
-      setTimeout(scrollToPosts, 0);
-    }
-    // '' rather than undefined: expo-router would store the string 'undefined'.
-    router.setParams({ group: '' });
-  }, [groupParam, heroReady, politicians, scrollToPosts]);
 
   // Area 10: fire analytics events when data status changes, including recovery timing.
   const prevStatusRef  = useRef(status);
