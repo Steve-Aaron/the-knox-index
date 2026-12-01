@@ -39,6 +39,7 @@ import { parsePlatformFilter } from '@/lib/platforms';
 import { guestOpenPeople, personKey } from '@/lib/guestAccess';
 import { followerSnapshots, mergeByPerson as mergeGrowth } from '@/lib/followerGrowth';
 import type { Politician } from '@/data/types';
+import type { GroupingMode } from '@/lib/tenants';
 
 export async function GET(request: Request): Promise<Response> {
   // The account page is NOT part of the open guest view: its per-account data
@@ -60,15 +61,16 @@ export async function GET(request: Request): Promise<Response> {
   try {
     // 1. Every account on each platform: scores, peer ranks and group sizes.
     //    No recent posts are needed here, so the transformer gets none.
-    //    Plus every TikTok account on the Knox Factor inputs from a week ago,
-    //    for the profile card's 'vs prev. week' trend.
+    //    Plus every account on each platform on the Knox Factor inputs from a
+    //    week ago, for the profile card's 'vs prev. week' trend.
     //    Plus the week's accounts on each platform for the guest lock, which
     //    is always judged on the week (the same queries as /api/search, so
     //    BigQuery's result cache usually answers them).
-    const [tiktokRows, xRows, tiktokWeekAgoRows, tiktokWeekRows, xWeekRows] = await Promise.all([
+    const [tiktokRows, xRows, tiktokWeekAgoRows, xWeekAgoRows, tiktokWeekRows, xWeekRows] = await Promise.all([
       query<BQAccountRow>(buildAccountsSQL(dashboardId, range)),
       xEnabled ? query<BQAccountRow>(buildXAccountsSQL(dashboardId, range)) : Promise.resolve([] as BQAccountRow[]),
       query<BQAccountRow>(buildAccountsSQL(dashboardId, range, 7)),
+      xEnabled ? query<BQAccountRow>(buildXAccountsSQL(dashboardId, range, 7)) : Promise.resolve([] as BQAccountRow[]),
       range === 'week' ? null : query<BQAccountRow>(buildAccountsSQL(dashboardId, 'week')),
       range === 'week' || !xEnabled ? null : query<BQAccountRow>(buildXAccountsSQL(dashboardId, 'week')),
     ]);
@@ -130,22 +132,12 @@ export async function GET(request: Request): Promise<Response> {
 
     const keyStats = buildKeyStats(politician, all, tenant.grouping.mode, range !== 'lifetime');
 
-    // Knox Factor trend vs a week ago. Only TikTok has the dated inputs, so
-    // the trend shows only when the score on the card is the TikTok one. It
-    // is the change on this index's own scoring, so a person whose score
-    // comes from their home index (lib/sharedScores.ts) still gets a fair
-    // trend. No metrics row a week ago (a newly tracked account) → no trend.
-    let knoxDeltaVsPrev: number | null = null;
-    if (tiktokRow && (platform === 'tiktok' || (platform === 'all' && !xRow))) {
-      const isTarget = (r: BQAccountRow) => String(r.id) === String(tiktokRow.id);
-      if (tiktokWeekAgoRows.find(isTarget)?.totalFollowers) {
-        const scoreOf = (rows: BQAccountRow[]) =>
-          transformToPoliticians(rows, [], tenant.grouping.mode, 'tiktok').find(p => String(p.id) === String(tiktokRow.id))?.scores.knoxFactor;
-        const now = scoreOf(tiktokRows);
-        const before = scoreOf(tiktokWeekAgoRows);
-        if (now != null && before != null) knoxDeltaVsPrev = now - before;
-      }
-    }
+    const knoxDeltaVsPrev = knoxTrend(
+      { tiktok: tiktokRows, x: xRows },
+      { tiktok: tiktokWeekAgoRows, x: xWeekAgoRows },
+      platformRows,
+      tenant.grouping.mode,
+    );
 
     await Promise.all([
       ...period.posts.map(async (post, i) => {
@@ -178,4 +170,32 @@ export async function GET(request: Request): Promise<Response> {
       { status: 500 }
     );
   }
+}
+
+/**
+ * Knox Factor change vs a week ago for the person behind `ownRows` (their
+ * accounts in the platform filter), merged across platforms the same way as
+ * the score on the card (lib/platformMerge.ts). It is the change on this
+ * index's own scoring, so a person whose score comes from their home index
+ * (lib/sharedScores.ts) still gets a fair trend. An account with no followers
+ * figure a week ago (newly tracked, or no X snapshot then) is left out of the
+ * week-ago score; with none left → no trend.
+ */
+function knoxTrend(
+  now: Record<SocialPlatform, BQAccountRow[]>,
+  weekAgo: Record<SocialPlatform, BQAccountRow[]>,
+  ownRows: Politician[],
+  mode: GroupingMode,
+): number | null {
+  const scoreOf = (rows: Record<SocialPlatform, BQAccountRow[]>, tracked: (r: BQAccountRow) => boolean) => {
+    const mine = ownRows.flatMap(own => {
+      const sp = own.platform as SocialPlatform;
+      if (!rows[sp].some(r => String(r.id) === String(own.id) && tracked(r))) return [];
+      return transformToPoliticians(rows[sp], [], mode, sp).filter(p => String(p.id) === String(own.id));
+    });
+    return mine.length ? mergeByPerson(mine)[0].scores.knoxFactor : null;
+  };
+  const after  = scoreOf(now, () => true);
+  const before = scoreOf(weekAgo, r => !!r.totalFollowers);
+  return after != null && before != null ? after - before : null;
 }

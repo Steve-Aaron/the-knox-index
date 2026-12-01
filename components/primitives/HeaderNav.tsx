@@ -5,6 +5,8 @@ import { KnoxLogo } from './KnoxLogo';
 import { HeaderSearch } from '@/components/search/HeaderSearch';
 import { SearchIcon } from '@/components/search/SearchIcons';
 import { IndexSwitcher } from './IndexSwitcher';
+import { SideSheet } from './SideSheet';
+import { BurgerIcon } from './MenuIcons';
 import { logout } from '@/lib/logout';
 import { useRegisteredFlag } from '@/hooks/useRegisteredFlag';
 import { neutral, glass, accent } from '@/theme/colors';
@@ -28,7 +30,8 @@ import { homeHref } from '@/lib/indexPaths';
  * On narrow viewports the layout stays flat (no stacking); the logo
  * shrinks and the side links tighten up via reduced horizontal padding.
  * The search collapses to an icon that opens it full-width under the bar,
- * over a dimmed page.
+ * over a dimmed page. The auth links move into a burger menu (SideSheet),
+ * which for signed-in people also carries Contact and Privacy.
  */
 
 export type HeaderNavItem = {
@@ -55,16 +58,30 @@ const SIGNED_IN_LINKS: HeaderNavItem[] = [
   { label: 'Preferences', to: '/preferences' },
   { label: 'Log out',     onPress: () => { logout(); } },
 ];
+// The burger menu replaces the footer links on mobile for signed-in people.
+const SIGNED_IN_MENU: HeaderNavItem[] = [
+  ...SIGNED_IN_LINKS,
+  { label: 'Contact', to: '/contact' },
+  { label: 'Privacy', to: '/privacy-policy' },
+];
+
+function runItem(item: HeaderNavItem) {
+  if (item.onPress) item.onPress();
+  else if (item.href) Linking.openURL(item.href);
+  else if (item.to) router.push(item.to as any);
+}
 
 export function HeaderNav({ activeRoute, leftItems, rightItems }: Props) {
   const { width, height } = useWindowDimensions();
   const isRegistered = useRegisteredFlag();
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const isMobile     = width < breakpoints.tablet;
   const logoWidth    = isMobile ? 88 : 132;
 
   // Right-hand auth actions. Either prop can still override the default list.
   const links = rightItems ?? leftItems ?? (isRegistered ? SIGNED_IN_LINKS : SIGNED_OUT_LINKS);
+  const menuItems = rightItems ?? leftItems ?? (isRegistered ? SIGNED_IN_MENU : SIGNED_OUT_LINKS);
 
   // Logo = home. On web do a real refresh to '/' (rebuilds the dashboard and
   // re-fetches), on native push the route.
@@ -103,10 +120,28 @@ export function HeaderNav({ activeRoute, leftItems, rightItems }: Props) {
             <HeaderSearch variant="desktop" />
           </View>
         )}
-        {links.map(item => (
-          <NavLink key={item.label} item={item} active={item.to === activeRoute} compact={isMobile} />
+        {isMobile ? (
+          <Pressable
+            onPress={() => { setMobileSearchOpen(false); setMenuOpen(true); }}
+            accessibilityRole="button"
+            accessibilityLabel="Open menu"
+            accessibilityState={{ expanded: menuOpen }}
+            style={({ pressed }) => [styles.menuToggle, pressed && { opacity: 0.7 }]}
+          >
+            <BurgerIcon color={neutral.textMid} />
+          </Pressable>
+        ) : links.map(item => (
+          <NavLink key={item.label} item={item} active={item.to === activeRoute} />
         ))}
       </View>
+
+      {isMobile && (
+        <SideSheet
+          visible={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          items={menuItems.map(item => ({ label: item.label, onPress: () => runItem(item) }))}
+        />
+      )}
 
       {isMobile && mobileSearchOpen && (
         <View style={styles.mobileSearch}>
@@ -124,24 +159,17 @@ export function HeaderNav({ activeRoute, leftItems, rightItems }: Props) {
 
 // ── NavLink ───────────────────────────────────────────────────────────────────
 
-function NavLink({ item, active, compact }: { item: HeaderNavItem; active: boolean; compact?: boolean }) {
-  const handlePress = () => {
-    if (item.onPress) item.onPress();
-    else if (item.href) Linking.openURL(item.href);
-    else if (item.to) router.push(item.to as any);
-  };
-
+function NavLink({ item, active }: { item: HeaderNavItem; active: boolean }) {
   return (
     <Pressable
-      onPress={handlePress}
+      onPress={() => runItem(item)}
       accessibilityRole="link"
-      style={({ pressed }) => [styles.link, compact && styles.linkCompact, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [styles.link, pressed && { opacity: 0.7 }]}
     >
       {({ hovered }: any) => (
         <>
           <Text style={[
             styles.linkLabel,
-            compact && styles.linkLabelCompact,
             active  && styles.linkLabelActive,
             hovered && styles.linkLabelHovered,
           ]}>
@@ -197,6 +225,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...Platform.select({ web: { cursor: 'pointer' } as any, default: {} }),
   },
+  menuToggle: {
+    width:          24,
+    height:         24,
+    marginLeft:     spacing.base,  // 24px from the search icon (Figma); row gap adds 8
+    ...Platform.select({ web: { cursor: 'pointer' } as any, default: {} }),
+  },
   mobileSearch: {
     position:          'absolute',
     top:               '100%',
@@ -243,16 +277,6 @@ const styles = StyleSheet.create({
       default: {},
     }),
   },
-  // Mobile (<768px): two links must fit beside the logo — tighten padding,
-  // type size and tracking so the signed-out left side never wraps at 375px.
-  linkCompact: {
-    paddingHorizontal: spacing.xs,
-  },
-  linkLabelCompact: {
-    fontSize:      11,
-    letterSpacing: 0.6,
-  },
-
   linkLabelHovered: { color: neutral.text },
   linkLabelActive:  { color: accent.indigo },
 
