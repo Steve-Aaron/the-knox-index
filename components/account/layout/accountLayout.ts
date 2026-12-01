@@ -16,7 +16,12 @@ import { useBreakpoint } from '@/theme/breakpoints';
  */
 export const ACCOUNT_LAYOUT = {
   /** Fixed height of the tall widgets on desktop. Auto on smaller screens. */
-  widgetHeight: 446,
+  widgetHeight: 620,
+  /**
+   * The affiliation page's widget height: there the leaderboard and
+   * Performance stack beside a Content card two rows tall, so each is shorter.
+   */
+  groupWidgetHeight: 446,
   sideFlex:     1,
   mainFlex:     3,
   gap:          24,
@@ -30,13 +35,13 @@ export interface AccountLayout {
   widgetHeight: number | undefined;
 }
 
-export function useAccountLayout(): AccountLayout {
+export function useAccountLayout(height: number = ACCOUNT_LAYOUT.widgetHeight): AccountLayout {
   const bp = useBreakpoint();
   const isDesktop = bp === 'desktop' || bp === 'wide';
   return {
     isDesktop,
     isTablet:     bp === 'tablet',
     isMobile:     bp === 'mobile',
-    widgetHeight: isDesktop ? ACCOUNT_LAYOUT.widgetHeight : undefined,
+    widgetHeight: isDesktop ? height : undefined,
   };
 }
