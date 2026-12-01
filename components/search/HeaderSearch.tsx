@@ -8,7 +8,7 @@ import { useRegisteredFlag } from '@/hooks/useRegisteredFlag';
 import { useTenant } from '@/hooks/useTenant';
 import { searchIndex, type SearchHit } from '@/lib/search';
 import { track } from '@/lib/analytics';
-import { accountHref } from '@/lib/indexPaths';
+import { accountHref, affiliationHref } from '@/lib/indexPaths';
 import { neutral, glass, knox } from '@/theme/colors';
 import { font, weight } from '@/theme/typography';
 
@@ -95,9 +95,7 @@ export function HeaderSearch({ variant, autoFocus, onClose }: Props) {
 
     close();
     // A locked account opens too: its page shows 'No access' with a way to log in
-    if (hit.type === 'person') router.push(accountHref(hit.person.slug));
-    // navigate, not push: reuse the home screen if it is already in the stack.
-    else router.navigate({ pathname: '/', params: { group: hit.group.key } });
+    router.push(hit.type === 'person' ? accountHref(hit.person.slug) : affiliationHref(hit.group.key));
   };
 
   const onRegister = () => {
