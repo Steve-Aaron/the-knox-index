@@ -133,20 +133,8 @@ paths:
         Media URLs (`avatarUrl`, and `coverJpeg` / `videoMp4` on recent posts) are GCS
         signed URLs valid for 1 hour.
 
-        Two diagnostic modes exist: `?debug=1` returns table field dumps and sample rows;
-        `?diag=1` returns per-query step diagnostics. Both replace the normal response.
       parameters:
         - $ref: '#/components/parameters/RangeYesterdayDefault'
-        - name: debug
-          in: query
-          required: false
-          description: Set to `1` to return a schema-dump diagnostic response instead
-          schema: { type: string, enum: ['1'] }
-        - name: diag
-          in: query
-          required: false
-          description: Set to `1` to return per-step query diagnostics instead
-          schema: { type: string, enum: ['1'] }
       responses:
         '200':
           description: |
@@ -156,21 +144,13 @@ paths:
               schema: { type: string, example: 'private, max-age=1800, stale-while-revalidate=120' }
           content:
             application/json:
-              schema:
-                oneOf:
-                  - $ref: '#/components/schemas/AriadneResponse'
-                  - $ref: '#/components/schemas/AriadneDebugResponse'
-                  - $ref: '#/components/schemas/AriadneDiagResponse'
+              schema: { $ref: '#/components/schemas/AriadneResponse' }
         '500':
           description: BigQuery failure
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              examples:
-                normal:
-                  value: { error: 'Failed to fetch data from BigQuery', detail: 'Upstream service unreachable' }
-                debug:
-                  value: { error: 'Debug query failed', detail: 'Internal server error' }
+              example: { error: 'Failed to fetch data from BigQuery', detail: 'Upstream service unreachable' }
 
   /api/posts:
     get:
@@ -1737,39 +1717,15 @@ components:
           items: { $ref: '#/components/schemas/Politician' }
         totalPostsInDb:
           type: integer
-          description: COUNT(*) of processed dashboard-gated posts
+          description: Number of distinct processed dashboard-gated posts
         totalViewsInDb:
           type: integer
-          description: SUM(views) of processed dashboard-gated posts
+          description: SUM(views) over the distinct processed dashboard-gated posts
         topPost:
           nullable: true
           allOf:
             - $ref: '#/components/schemas/LifetimeTopPost'
           description: Null if the top-post sub-query fails (non-fatal)
-
-    AriadneDebugResponse:
-      type: object
-      description: Returned when `?debug=1` is set
-      properties:
-        accountFields: { type: array, items: { type: string } }
-        postFields: { type: array, items: { type: string } }
-        metricsFields: { type: array, items: { type: string } }
-        accountSample: { type: object }
-        postSample: { type: object }
-
-    AriadneDiagResponse:
-      type: object
-      description: >-
-        Returned when `?diag=1` is set. Each step is an object with `ok: true`
-        plus step data, or `ok: false` plus an `error` string
-      properties:
-        steps:
-          type: object
-          properties:
-            accounts_sql: { type: object }
-            posts_sql: { type: object }
-            account_x_accountType: { type: object }
-            accountType: { type: object }
 
     PostRecord:
       type: object

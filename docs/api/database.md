@@ -76,8 +76,9 @@ error, so a new route cannot silently serve dashboard 1 to every domain.
 skips `guardTenant()`.
 
 An additional application-level filter hides specific handles from all public
-reads: `HIDDEN_HANDLES = ['ukgov']` in `lib/bqQueries.ts`, applied as
-`LOWER(LTRIM(profile, '@')) NOT IN ('ukgov')`.
+reads: `HIDDEN_HANDLES = ['ukgov']` in `lib/bigquery.ts`, applied inside
+`accountWeb()` and `postWeb()` as `LOWER(LTRIM(profile, '@')) NOT IN ('ukgov')`,
+so a hidden account's posts are out of the feed, the totals and the top post too.
 
 A post is considered processed and displayable only when `videoSummary IS NOT
 NULL`. This filter appears in the feed, top-post, benchmarks and leagues

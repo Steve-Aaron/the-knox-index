@@ -55,20 +55,6 @@ export function sanitiseHandle(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 80).toLowerCase();
 }
 
-// ── Hidden accounts ────────────────────────────────────────────────────────
-//
-// Handles excluded from every lookup (leaderboard, account list, rankings,
-// account page, feed, top post). Compared case-insensitively with the leading
-// '@' stripped. Single source — add a handle here to hide it everywhere.
-export const HIDDEN_HANDLES = ['ukgov'];
-
-/** SQL boolean that is true for rows NOT in HIDDEN_HANDLES. Pass the profile
- *  column expression (e.g. 'a.profile' or 'profile'). */
-function excludeHidden(profileExpr: string): string {
-  const list = HIDDEN_HANDLES.map(h => `'${h.toLowerCase()}'`).join(', ');
-  return `LOWER(LTRIM(${profileExpr}, '@')) NOT IN (${list})`;
-}
-
 // ── Accounts SQL ──────────────────────────────────────────────────────────────
 
 /**
@@ -157,26 +143,34 @@ export function buildAccountsSQL(dashboardId: number, range: Range, daysAgo = 0)
   ) m ON a.id = m.pageId
   -- One pass over the posts: every window below is a subset of the dated
   -- (lifetime) rows, so each figure is a conditional aggregate of the same scan.
+  -- The period's figures cover the posts the post feed lists: processed (with
+  -- an AI summary) and each counted once, as some posts are stored twice. So
+  -- the leaderboard's post count matches the feed's for every range.
   LEFT JOIN (
     SELECT
       LTRIM(profile, '@')                              AS profile,
       COUNTIF(${lastDays(7)})                          AS postsThisWeek,
       COUNTIF(${lastDays(28)})                         AS postsLast28d,
-      COUNTIF(${dateFilter})                           AS postsInRange,
-      SUM(IF(${dateFilter}, COALESCE(views,    0), 0)) AS viewsInRange,
-      SUM(IF(${dateFilter}, COALESCE(likes,    0), 0)) AS likesInRange,
-      SUM(IF(${dateFilter}, COALESCE(comments, 0), 0)) AS commentsInRange,
-      SUM(IF(${dateFilter}, COALESCE(saves,    0), 0)) AS savesInRange,
-      SUM(IF(${dateFilter}, COALESCE(shares,   0), 0)) AS sharesInRange,
+      COUNTIF(inPeriod)                                AS postsInRange,
+      SUM(IF(inPeriod, COALESCE(views,    0), 0))      AS viewsInRange,
+      SUM(IF(inPeriod, COALESCE(likes,    0), 0))      AS likesInRange,
+      SUM(IF(inPeriod, COALESCE(comments, 0), 0))      AS commentsInRange,
+      SUM(IF(inPeriod, COALESCE(saves,    0), 0))      AS savesInRange,
+      SUM(IF(inPeriod, COALESCE(shares,   0), 0))      AS sharesInRange,
       SUM(COALESCE(views, 0))                          AS lifetimePostViews,
       COUNT(*)                                         AS lifetimePostCount,
       SUM(COALESCE(likes, 0) + COALESCE(comments, 0) + COALESCE(saves, 0) + COALESCE(shares, 0))
                                                        AS lifetimePostInteractions
-    FROM ${POST_WEB}
-    WHERE postDate IS NOT NULL
+    FROM (
+      SELECT
+        *,
+        (${dateFilter}) AND videoSummary IS NOT NULL
+          AND ROW_NUMBER() OVER (PARTITION BY postId ORDER BY videoSummary IS NULL) = 1 AS inPeriod
+      FROM ${POST_WEB}
+      WHERE postDate IS NOT NULL
+    )
     GROUP BY LTRIM(profile, '@')
   ) pa ON LTRIM(a.profile, '@') = pa.profile
-  WHERE ${excludeHidden('a.profile')}
   ORDER BY a.name
 `;
 }
@@ -206,7 +200,7 @@ export function buildTopPostSQL(dashboardId: number): string {
   FROM ${POST_WEB} p
   JOIN ${ACCOUNT_WEB} a
     ON LTRIM(p.profile, '@') = LTRIM(a.profile, '@')
-  WHERE p.videoSummary IS NOT NULL AND ${excludeHidden('a.profile')}
+  WHERE p.videoSummary IS NOT NULL
   ORDER BY CAST(p.views AS INT64) DESC
   LIMIT 1
 `;
@@ -246,7 +240,7 @@ export function buildPostsSQL(dashboardId: number, range: Range): string {
         ORDER BY postDate DESC
       ) AS _rn
     FROM ${POST_WEB}
-    WHERE videoSummary IS NOT NULL      AND ${dateFilter} AND ${excludeHidden('profile')}
+    WHERE videoSummary IS NOT NULL      AND ${dateFilter}
   ) p
   LEFT JOIN ${tableRef('post_x_style')} pxs ON p.postId = pxs.postId
   LEFT JOIN ${tableRef('style')} s ON pxs.styleId = s.id
@@ -288,7 +282,6 @@ export function buildAccountPostsSQL(dashboardId: number, handle: string, range:
   LEFT JOIN ${tableRef('post_x_style')} pxs ON p.postId = pxs.postId
   LEFT JOIN ${tableRef('style')} s ON pxs.styleId = s.id
   WHERE LTRIM(p.profile, '@') = '${safe}'
-    AND ${excludeHidden('p.profile')}
     AND p.videoSummary IS NOT NULL    AND ${dateFilter}
   GROUP BY
     p.postId, p.profile, p.caption, p.videoSummary,
@@ -328,7 +321,6 @@ export function buildAllAccountPostsSQL(dashboardId: number, handle: string, lim
   LEFT JOIN ${tableRef('post_x_style')} pxs ON p.postId = pxs.postId
   LEFT JOIN ${tableRef('style')} s ON pxs.styleId = s.id
   WHERE LTRIM(p.profile, '@') = '${safe}'
-    AND ${excludeHidden('p.profile')}
     AND p.videoSummary IS NOT NULL  GROUP BY
     p.postId, p.profile, p.caption, p.videoSummary,
     p.views, p.likes, p.comments, p.shares, p.saves, p.reposts,
@@ -380,7 +372,6 @@ function accountPagePostsSQL(dashboardId: number, handles: string[], range: Rang
     SELECT *
     FROM ${POST_WEB}
     WHERE LTRIM(profile, '@') IN (${safe.map(h => `'${h}'`).join(', ')})
-      AND ${excludeHidden('profile')}
       AND ((${current}) OR (${prevRangeDateFilter(range)}))
   )
   SELECT
@@ -434,6 +425,5 @@ export function buildLastPostDateSQL(dashboardId: number, handle: string): strin
   SELECT CAST(MAX(postDate) AS STRING) AS lastPostDate
   FROM ${postWeb(dashboardId)}
   WHERE LTRIM(profile, '@') = '${safe}'
-    AND ${excludeHidden('profile')}
 `;
 }
