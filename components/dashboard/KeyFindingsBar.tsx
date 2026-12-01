@@ -14,6 +14,7 @@ import { useTenant } from '@/hooks/useTenant';
 import type { Politician, LifetimeTopPost } from '@/data/types';
 import type { TimeRange } from '@/components/dashboard/TimeRangePicker';
 import { computeKeyFindings } from '@/lib/keyFindings';
+import { PLATFORM_FILTER_LABELS, type PlatformFilter } from '@/lib/platforms';
 
 /** Fixed tile width for mobile — tiles scroll horizontally. */
 const TILE_WIDTH_MOBILE = 200;
@@ -29,6 +30,12 @@ const TILE_WIDTH_MOBILE = 200;
 interface Props {
   politicians: Politician[];
   range?: TimeRange;
+  /**
+   * The page's platform filter. Under 'all' the rows are people (one per
+   * person, merged across TikTok and X), otherwise one platform's accounts,
+   * so the "tracked" tile names what it counts.
+   */
+  platform: PlatformFilter;
   /**
    * DB-wide total post count from useLiveData. When provided (> 0) it drives
    * the "Total posts" tile so the figure reflects everything tracked, not just
@@ -63,7 +70,7 @@ interface StatTile {
   link?:         string;
 }
 
-export function KeyFindingsBar({ politicians, totalPostsInDb, totalViewsInDb, topPost: lifetimeTopPost }: Props) {
+export function KeyFindingsBar({ politicians, platform, totalPostsInDb, totalViewsInDb, topPost: lifetimeTopPost }: Props) {
   // 'Politicians' on The Knox Index, 'World leaders' on the world dashboard.
   const subjectNoun = useTenant().brand.subjectPlural;
   const [hovered, setHovered] = useState<number | null>(null);
@@ -124,9 +131,11 @@ export function KeyFindingsBar({ politicians, totalPostsInDb, totalViewsInDb, to
             {' tracked'}
           </>
         ),
-        tip:          'The number of political accounts we are actively monitoring on TikTok right now.',
+        tip:          platform === 'all'
+          ? 'The number of people we track on TikTok or X right now. Each person counts once, however many accounts they have.'
+          : `The number of ${PLATFORM_FILTER_LABELS[platform]} accounts we track right now.`,
         numericValue: politicianCount,
-        suffix:       'active accounts',
+        suffix:       platform === 'all' ? 'people' : 'active accounts',
         accentColor:  accent.indigo,
       },
       {
@@ -163,7 +172,7 @@ export function KeyFindingsBar({ politicians, totalPostsInDb, totalViewsInDb, to
         accentColor:  topView ? colourFor(topView.groupKey).base : accent.amber,
       },
     ];
-  }, [politicians, totalPostsInDb, totalViewsInDb, lifetimeTopPost, subjectNoun]);
+  }, [politicians, platform, totalPostsInDb, totalViewsInDb, lifetimeTopPost, subjectNoun]);
 
   // ── Tile nodes — 'Who Won Davos' style: big number on top, small label below.
   // No card, no dividers. Each tile owns its own breathing room.

@@ -470,7 +470,7 @@ function DashboardScreenInner() {
         >
 
           {/* ── 0. Hero — editorial 100vh layout, includes KeyFindings strip ──── */}
-          <HomeHero politicians={politicians} range={range} totalPostsInDb={totalPostsInDb} totalViewsInDb={totalViewsInDb} topPost={topPost} ready={heroReady} />
+          <HomeHero politicians={politicians} range={range} platform={platform} totalPostsInDb={totalPostsInDb} totalViewsInDb={totalViewsInDb} topPost={topPost} ready={heroReady} />
 
           {/* Sections below the hero share the standard page width (the hero
               caps its own content at the same PAGE_MAX_WIDTH). */}

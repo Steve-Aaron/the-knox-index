@@ -14,6 +14,7 @@ import { breakpoints } from '@/theme/breakpoints';
 import { PAGE_MAX_WIDTH } from '@/theme/layoutTokens';
 import type { Politician, LifetimeTopPost } from '@/data/types';
 import type { TimeRange } from '@/components/dashboard/TimeRangePicker';
+import type { PlatformFilter } from '@/lib/platforms';
 
 /**
  * HomeHero — editorial layout with staggered animation
@@ -45,6 +46,8 @@ import type { TimeRange } from '@/components/dashboard/TimeRangePicker';
 interface Props {
   politicians: Politician[];
   range:       TimeRange;
+  /** The page's platform filter, forwarded to the KeyFindingsBar "tracked" tile. */
+  platform:    PlatformFilter;
   /** DB-wide total post count, forwarded to the KeyFindingsBar "Total posts" tile. */
   totalPostsInDb?: number;
   /** DB-wide total view count, forwarded to the KeyFindingsBar "Total views" + "Avg" tiles. */
@@ -73,7 +76,7 @@ const HEADLINE_BASE_DELAY = 100;
 const TAGLINE_DELAY       = 290;
 const IMAGE_DELAY         = 240;
 
-export function HomeHero({ politicians, range, totalPostsInDb, totalViewsInDb, topPost, ready = true }: Props) {
+export function HomeHero({ politicians, range, platform, totalPostsInDb, totalViewsInDb, topPost, ready = true }: Props) {
   const tenant = useTenant();
   const headlineWords = tenant.brand.headlineWords;
   const { width, height } = useWindowDimensions();
@@ -218,7 +221,7 @@ export function HomeHero({ politicians, range, totalPostsInDb, totalViewsInDb, t
         transition={{ type: 'timing', duration: 600, delay: TAGLINE_DELAY + 140 }}
         style={styles.statsStrip}
       >
-        <KeyFindingsBar politicians={politicians} range={range} totalPostsInDb={totalPostsInDb} totalViewsInDb={totalViewsInDb} topPost={topPost} />
+        <KeyFindingsBar politicians={politicians} range={range} platform={platform} totalPostsInDb={totalPostsInDb} totalViewsInDb={totalViewsInDb} topPost={topPost} />
       </MotiView>
     </View>
   );
