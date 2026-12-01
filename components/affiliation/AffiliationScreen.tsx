@@ -41,7 +41,7 @@ export function AffiliationScreen({ group }: Props) {
   const [platform, setPlatform] = useState<AccountPlatform>('all');
   const [sortKey, setSortKey] = useState<LeaderboardSortKey>('knoxFactor');
   const { data, loading, error, notFound } = useAffiliationPage(group, range, platform);
-  const { isDesktop, isTablet, isMobile, widgetHeight } = useAccountLayout();
+  const { isDesktop, isTablet, isMobile, widgetHeight } = useAccountLayout(ACCOUNT_LAYOUT.groupWidgetHeight);
 
   const tenant = useTenant();
   const fullAccess = useFullAccess();
@@ -91,7 +91,7 @@ export function AffiliationScreen({ group }: Props) {
         headlineKey={sortKey}
         timeRangeLabel={rangeLabel(range)}
         onSelect={openMember}
-        panelHeight={isMobile ? undefined : ACCOUNT_LAYOUT.widgetHeight}
+        panelHeight={isMobile ? undefined : ACCOUNT_LAYOUT.groupWidgetHeight}
         isRegistered={hasFullAccess}
         isLifetime={range === 'lifetime'}
         engReference={engReference}
@@ -165,7 +165,7 @@ export function AffiliationScreen({ group }: Props) {
                   <ContentCard
                     content={period.content}
                     range={range}
-                    height={(widgetHeight ?? ACCOUNT_LAYOUT.widgetHeight) * 2 + ACCOUNT_LAYOUT.gap}
+                    height={(widgetHeight ?? ACCOUNT_LAYOUT.groupWidgetHeight) * 2 + ACCOUNT_LAYOUT.gap}
                     style={styles.half}
                   />
                 </View>
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   boardBox: {
-    height: ACCOUNT_LAYOUT.widgetHeight,
+    height: ACCOUNT_LAYOUT.groupWidgetHeight,
   },
   notFound: {
     flex:           1,
