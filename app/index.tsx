@@ -17,6 +17,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { PoliticianDetailPanel } from '@/components/dashboard/PoliticianDetailPanel';
 import { SummaryPanel } from '@/components/dashboard/SummaryPanel';
 import { RankBoard } from '@/components/dashboard/RankBoard';
+import { LeaderboardSortChips } from '@/components/dashboard/LeaderboardSortChips';
 import { PostsTable } from '@/components/dashboard/PostsTable';
 import { MobileSection } from '@/components/primitives/MobileSection';
 import { LoadingScreen } from '@/components/dashboard/LoadingScreen';
@@ -74,15 +75,6 @@ import type { GroupKey } from '@/theme/colors';
  *              Col B — PoliticianDetailPanel
  *              Col C — SummaryPanel (weekly briefing)
  */
-
-const SORTS: { key: LeaderboardSortKey; label: string }[] = [
-  { key: 'knoxFactor',  label: 'Knox Factor' },
-  { key: 'views',       label: 'Views' },
-  { key: 'engagement',  label: 'Engagement' },
-  { key: 'frequency',   label: 'Frequency' },
-  { key: 'followers',   label: 'Followers' },
-  { key: 'virality',    label: 'Virality' },
-];
 
 const RANGE_LABELS: Record<TimeRange, string> = {
   yesterday: 'Yesterday',
@@ -553,36 +545,7 @@ function DashboardScreenInner() {
             )}
 
             {/* Sort chips — full-width horizontal scroll */}
-            <View style={styles.sortWrap}>
-              <Text style={styles.sortLabel}>SORT BY</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.sortRow}
-              >
-                {SORTS.map(s => {
-                  const isActive = s.key === sortKey;
-                  return (
-                    <Pressable
-                      key={s.key}
-                      onPress={() => handleSetSortKey(s.key)}
-                      style={({ pressed }) => [
-                        styles.chip,
-                        isActive && styles.chipActive,
-                        pressed && { opacity: 0.75 },
-                      ]}
-                    >
-                      <Text
-                        style={[styles.chipText, isActive && styles.chipTextActive]}
-                        numberOfLines={1}
-                      >
-                        {s.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
+            <LeaderboardSortChips value={sortKey} onChange={handleSetSortKey} />
           </View>
           </MobileSection>
 
@@ -1000,51 +963,6 @@ const styles = StyleSheet.create({
   // Controls
   controlsOuter: {
     gap: spacing.md,
-  },
-  sortWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  sortLabel: {
-    ...type.caption,
-    color: neutral.textDim,
-    fontSize: 12,
-    flexShrink: 0,
-  },
-  sortRow: {
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  chip: {
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: glass.border,
-    backgroundColor: glass.fill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    flexShrink: 0,
-    ...Platform.select({
-      web: {
-        transitionProperty: 'border-color, background-color',
-        transitionDuration: '160ms',
-        cursor: 'pointer',
-      } as any,
-      default: {},
-    }),
-  },
-  chipActive: {
-    borderColor: accent.indigo,
-    backgroundColor: 'rgba(95,100,189,0.12)',
-  },
-  chipText: {
-    ...type.caption,
-    color: neutral.textMid,
-    fontSize: 12,
-    // no-wrap enforced via numberOfLines={1} on the Text element
-  },
-  chipTextActive: {
-    color: accent.indigo,
   },
 
   // Layout containers

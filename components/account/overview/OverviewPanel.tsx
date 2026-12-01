@@ -32,6 +32,7 @@ interface Props {
   fullAccess:       boolean;
   /** A guest tapped a locked range. */
   onLockedTap:      (range: TimeRange) => void;
+  controls?:        React.ReactNode;
 }
 
 export function OverviewPanel({
@@ -46,11 +47,13 @@ export function OverviewPanel({
   updating = false,
   fullAccess,
   onLockedTap,
+  controls,
 }: Props) {
   return (
     <View style={styles.wrap}>
       <DevLabel name="OverviewPanel" />
       <TimeRangePicker value={range} onChange={onRangeChange} isRegistered={fullAccess} onLockedTap={onLockedTap} />
+      {controls}
       {platforms.length > 1 ? (
         <PlatformLogoFilter
           platforms={(['tiktok', 'x'] as const).filter(p => platforms.includes(p))}

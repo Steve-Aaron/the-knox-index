@@ -54,7 +54,7 @@ export function ProfileCard({ profile, height }: Props) {
 
       <View style={styles.spacer} />
 
-      <AffiliationPanel affiliation={profile.affiliation} color={colour.glow} />
+      <AffiliationPanel affiliation={profile.affiliation} color={colour.glow} groupKey={politician.groupKey} />
       <SocialLinks socials={profile.socials} />
       <Text style={styles.lastPost}>{lastPostCopy(profile.lastPostAt)}</Text>
     </AccountWidget>

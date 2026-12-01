@@ -16,7 +16,7 @@ import { useBreakpoint } from '@/theme/breakpoints';
  */
 export const ACCOUNT_LAYOUT = {
   /** Fixed height of the tall widgets on desktop. Auto on smaller screens. */
-  widgetHeight: 620,
+  widgetHeight: 446,
   sideFlex:     1,
   mainFlex:     3,
   gap:          24,

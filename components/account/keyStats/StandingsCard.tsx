@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { accountHref } from '@/lib/indexPaths';
+import { accountHref, affiliationHref } from '@/lib/indexPaths';
 import { AccountWidget } from '@/components/account/layout/AccountWidget';
 import { WidgetHeader } from '@/components/account/layout/WidgetHeader';
 import { CardAvatar } from '@/components/card/CardAvatar';
@@ -27,9 +27,13 @@ import type { KeyStatRank, StandingRow, TimeRange } from '@/data/account/types';
 interface Props {
   stats: KeyStatRank[];
   range: TimeRange;
+  variant?:  'accounts' | 'groups';
+  infoText?: string;
 }
 
-export function StandingsCard({ stats, range }: Props) {
+const ACCOUNTS_INFO = "Where this account ranks by Knox Factor over the selected period against comparable accounts, with the accounts ranked just above and below it. Politicians and parties are ranked together, as on the main leaderboard. The period score uses the same formula as Knox Factor, with the period's posts as its inputs, so the ranking changes with the tabs; 'All data' uses the overall Knox Factor shown on the profile card. Groups: the same party or region, the same account type, every tracked account, and accounts with between half and double its followers.";
+
+export function StandingsCard({ stats, range, variant = 'accounts', infoText = ACCOUNTS_INFO }: Props) {
   const [id, setId] = useState(stats[0]?.id);
   const stat = stats.find(s => s.id === id) ?? stats[0];
   if (!stat) return null;
@@ -41,10 +45,10 @@ export function StandingsCard({ stats, range }: Props) {
   };
 
   return (
-    <AccountWidget infoText="Where this account ranks by Knox Factor over the selected period against comparable accounts, with the accounts ranked just above and below it. Politicians and parties are ranked together, as on the main leaderboard. The period score uses the same formula as Knox Factor, with the period's posts as its inputs, so the ranking changes with the tabs; 'All data' uses the overall Knox Factor shown on the profile card. Groups: the same party or region, the same account type, every tracked account, and accounts with between half and double its followers.">
+    <AccountWidget infoText={infoText}>
       <WidgetHeader title="Standings" kicker={`KNOX FACTOR · ${rangeLabel(range).toUpperCase()}`} />
 
-      <View style={styles.tabs} accessibilityRole="tablist">
+      {stats.length > 1 ? <View style={styles.tabs} accessibilityRole="tablist">
         {stats.map(s => {
           const on = s.id === stat.id;
           return (
@@ -59,7 +63,7 @@ export function StandingsCard({ stats, range }: Props) {
             </Pressable>
           );
         })}
-      </View>
+      </View> : null}
 
       <View style={styles.summary}>
         <Text style={styles.rank}>#{stat.rank}</Text>
@@ -67,18 +71,21 @@ export function StandingsCard({ stats, range }: Props) {
       </View>
 
       <View style={styles.list}>
-        {stat.neighbours.map(row => <Row key={`${stat.id}-${row.rank}`} row={row} />)}
+        {stat.neighbours.map(row => <Row key={`${stat.id}-${row.rank}`} row={row} variant={variant} />)}
       </View>
     </AccountWidget>
   );
 }
 
-function Row({ row }: { row: StandingRow }) {
+function Row({ row, variant }: { row: StandingRow; variant: 'accounts' | 'groups' }) {
   const colour = colourFor(row.groupKey);
+  const isGroup = variant === 'groups';
   const body = (
     <>
       <Text style={[styles.rowRank, row.isTarget && styles.rowRankOn]}>{row.rank}</Text>
-      <CardAvatar groupKey={row.groupKey as any} initials={row.initials} avatarUrl={row.avatarUrl} size={28} />
+      {isGroup
+        ? <View style={styles.dotWrap}><View style={[styles.dot, { backgroundColor: colour.base }]} /></View>
+        : <CardAvatar groupKey={row.groupKey as any} initials={row.initials} avatarUrl={row.avatarUrl} size={28} />}
       <View style={styles.who}>
         <Text style={[styles.name, row.isTarget && styles.nameOn]} numberOfLines={1}>{row.name}</Text>
         <Text style={[styles.group, { color: colour.glow }]} numberOfLines={1}>{row.groupLabel}</Text>
@@ -92,9 +99,9 @@ function Row({ row }: { row: StandingRow }) {
   }
   return (
     <Pressable
-      onPress={() => router.push(accountHref(row.slug))}
+      onPress={() => router.push(isGroup ? affiliationHref(row.slug) : accountHref(row.slug))}
       accessibilityRole="link"
-      accessibilityLabel={`${row.name}, rank ${row.rank}, Knox Factor ${row.knoxFactor}, open account`}
+      accessibilityLabel={`${row.name}, rank ${row.rank}, Knox Factor ${row.knoxFactor}, open ${isGroup ? 'affiliation' : 'account'}`}
       style={({ hovered, pressed }: any) => [styles.row, hovered && styles.rowHover, pressed && { opacity: 0.8 }]}
     >
       {body}
@@ -186,6 +193,17 @@ const styles = StyleSheet.create({
   },
   rowRankOn: {
     color: neutral.text,
+  },
+  dotWrap: {
+    width:          28,
+    height:         28,
+    alignItems:     'center',
+    justifyContent: 'center',
+  },
+  dot: {
+    width:        10,
+    height:       10,
+    borderRadius: 5,
   },
   who: {
     flex:     1,

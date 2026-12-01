@@ -467,12 +467,20 @@ export function buildXBenchmarksSQL(dashboardId: number): string {
  * Content card's Type tab). Needs @person.
  */
 export function buildXAccountPagePostsSQL(dashboardId: number, range: Range, limit = 3000): string {
+  return xAccountPagePostsSQL(dashboardId, 'person_id = @person', range, limit);
+}
+
+export function buildXGroupPagePostsSQL(dashboardId: number, range: Range, limit = 10000): string {
+  return xAccountPagePostsSQL(dashboardId, 'person_id IN UNNEST(@persons)', range, limit);
+}
+
+function xAccountPagePostsSQL(dashboardId: number, who: string, range: Range, limit: number): string {
   const current = rangeDateFilter(range);
   return `
   WITH ${xBaseCtes(dashboardId)},
   picked AS (
     SELECT * FROM own
-    WHERE person_id = @person AND ((${current}) OR (${prevRangeDateFilter(range)}))
+    WHERE ${who} AND ((${current}) OR (${prevRangeDateFilter(range)}))
   ),
   ${mediaCte('picked')},
   topics AS (

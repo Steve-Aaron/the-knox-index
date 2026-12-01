@@ -12,11 +12,15 @@ import { type } from '@/theme/typography';
  *
  * One job: page heading + way back.
  */
-export function AccountPageHeader() {
+interface Props {
+  title?: string;
+}
+
+export function AccountPageHeader({ title = 'Account' }: Props) {
   return (
     <View style={styles.wrap}>
       <BackToDashboard />
-      <Text style={styles.title} accessibilityRole="header">Account</Text>
+      <Text style={styles.title} accessibilityRole="header">{title}</Text>
     </View>
   );
 }

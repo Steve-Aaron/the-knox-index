@@ -26,13 +26,16 @@ import { RadarLegend, type LegendItem } from './RadarLegend';
 interface Props {
   radar:      AccountPeriodData['radar'];
   /** Feeds the shared FollowerQualityFlag. */
-  politician: Politician;
+  politician?: Politician;
   /** The period's posts, for the reach check. */
   posts:      AccountPeriodData['posts'];
   height?:    number;
   /** Layout from the parent, e.g. flex share in a row. */
   style?:     ViewStyle;
+  infoText?:  string;
 }
+
+const ACCOUNT_INFO = 'Each axis is scored 0–100 relative to every tracked account. Compare platforms to see where this account is strongest.';
 
 const AXES: RadarAxis<RadarAxisKey>[] = [
   { key: 'virality',   label: 'Virality',    desc: 'Avg views per follower' },
@@ -45,7 +48,7 @@ const AXES: RadarAxis<RadarAxisKey>[] = [
 /** Largest the radar gets, so it never dominates a wide card. */
 const MAX_CHART_SIZE = 400;
 
-export function PerformanceCard({ radar, politician, posts, height, style }: Props) {
+export function PerformanceCard({ radar, politician, posts, height, style, infoText = ACCOUNT_INFO }: Props) {
   const [chartWidth, onChartLayout] = useLayoutWidth();
   const chartSize = Math.min(chartWidth, MAX_CHART_SIZE);
 
@@ -79,7 +82,7 @@ export function PerformanceCard({ radar, politician, posts, height, style }: Pro
         {chartSize > 0 ? <RadarChart axes={AXES} series={series} size={chartSize} /> : null}
       </View>
 
-      <FollowerQualityFlag politician={politician} posts={posts} flagsOnly />
+      {politician ? <FollowerQualityFlag politician={politician} posts={posts} flagsOnly /> : null}
     </>
   );
 
@@ -87,7 +90,7 @@ export function PerformanceCard({ radar, politician, posts, height, style }: Pro
     <AccountWidget
       height={height}
       style={style}
-      infoText="Each axis is scored 0–100 relative to every tracked account. Compare platforms to see where this account is strongest."
+      infoText={infoText}
     >
       <WidgetHeader title="Performance" />
       {/* Fixed height (desktop): everything under the header scrolls, so a tall

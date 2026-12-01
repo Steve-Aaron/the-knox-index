@@ -16,6 +16,15 @@ import type { Politician, LeaderboardSortKey } from './types';
 /** Leaderboard rows a guest sees unlocked; the rest need registration. */
 export const GUEST_OPEN_ROWS = 5;
 
+export const LEADERBOARD_SORTS: { key: LeaderboardSortKey; label: string }[] = [
+  { key: 'knoxFactor',  label: 'Knox Factor' },
+  { key: 'views',       label: 'Views' },
+  { key: 'engagement',  label: 'Engagement' },
+  { key: 'frequency',   label: 'Frequency' },
+  { key: 'followers',   label: 'Followers' },
+  { key: 'virality',    label: 'Virality' },
+];
+
 /**
  * Ids of the accounts a guest may open: the guest leaderboard's default view,
  * i.e. the top GUEST_OPEN_ROWS by Knox Factor among accounts that posted in

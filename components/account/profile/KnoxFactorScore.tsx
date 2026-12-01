@@ -21,7 +21,10 @@ interface Props {
   knoxFactor: KnoxFactorSnapshot;
   /** Score colour — the account's group glow. */
   color:      string;
+  infoText?:  string;
 }
+
+const ACCOUNT_INFO = 'Our composite 0–100 rating of how well this account is performing across reach, engagement, activity and audience size.';
 
 function trendCopy(delta: number): string {
   if (delta === 0) return 'No change vs prev. week';
@@ -29,7 +32,7 @@ function trendCopy(delta: number): string {
   return `${Math.abs(delta)} ${points} ${delta > 0 ? 'higher' : 'lower'} vs prev. week`;
 }
 
-export function KnoxFactorScore({ knoxFactor, color }: Props) {
+export function KnoxFactorScore({ knoxFactor, color, infoText = ACCOUNT_INFO }: Props) {
   const { score, deltaVsPrev } = knoxFactor;
 
   return (
@@ -41,7 +44,7 @@ export function KnoxFactorScore({ knoxFactor, color }: Props) {
 
       <View style={styles.labelRow}>
         <Kicker tone="dim">Knox Factor now</Kicker>
-        <InfoTip text="Our composite 0–100 rating of how well this account is performing across reach, engagement, activity and audience size." />
+        <InfoTip text={infoText} />
       </View>
 
       {deltaVsPrev != null ? <Trend delta={deltaVsPrev} /> : null}

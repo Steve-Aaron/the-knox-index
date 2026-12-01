@@ -143,6 +143,7 @@ export interface ContentBreakdown {
 export interface AccountPost {
   id:             string;
   platform:       SocialPlatform;
+  authorId?:      string;
   /** Set on X posts: the tweet as the card draws it. */
   tweet?:         import('@/data/types').TweetData;
   caption:        string;
