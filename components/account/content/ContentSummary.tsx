@@ -4,23 +4,25 @@ import { fmtCount } from '@/lib/format';
 import { neutral } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { font, type, weight } from '@/theme/typography';
-import type { ContentBreakdown } from '@/data/account/types';
+import type { ContentBreakdown, ContentSlice } from '@/data/account/types';
 import { useAccountLayout } from '../layout/accountLayout';
 
 /**
  * ContentSummary
  * ---------------
- * Three inline figures above the donut: posts, avg views / post, top slice.
+ * Three inline figures above the donut: posts, avg views / post, and the
+ * top slice by the measure the card shows.
  * One row at every width — the figures shrink on mobile instead of wrapping.
  *
  * One job: summarise the active content breakdown.
  */
 interface Props {
   breakdown: ContentBreakdown;
+  /** The largest slice by the active measure; none when nothing is tagged. */
+  top:       ContentSlice | undefined;
 }
 
-export function ContentSummary({ breakdown }: Props) {
-  const top = breakdown.slices[0];
+export function ContentSummary({ breakdown, top }: Props) {
   const { isMobile } = useAccountLayout();
 
   return (

@@ -4,12 +4,14 @@ import { AccountWidget } from '@/components/account/layout/AccountWidget';
 import { useAccountLayout } from '@/components/account/layout/accountLayout';
 import { WidgetHeader } from '@/components/account/layout/WidgetHeader';
 import { WidgetEmpty } from '@/components/account/layout/WidgetEmpty';
+import { PillToggle, type PillOption } from '@/components/primitives/PillToggle';
 import { SegmentedControl, type Segment } from '@/components/primitives/SegmentedControl';
+import { track } from '@/lib/analytics';
 import { neutral } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { type } from '@/theme/typography';
 import { prevPeriodLabel } from '@/data/account/periodLabels';
-import type { AccountPeriodData, ContentDimension, TimeRange } from '@/data/account/types';
+import type { AccountPeriodData, ContentDimension, ContentMeasure, TimeRange } from '@/data/account/types';
 import { ContentDonut } from './ContentDonut';
 import { groupSlices } from './contentGroups';
 import { ContentSummary } from './ContentSummary';
@@ -20,7 +22,8 @@ import { useSliceHighlight } from './useSliceHighlight';
  * ContentCard
  * ------------
  * What the account posts about, sliced by type, subject or style: summary
- * figures, a share-of-tags donut, and the per-slice table. With too few
+ * figures, a share donut, and the per-slice table. Shares are of tags by
+ * default; a toggle switches to share of views (see ContentMeasure). With too few
  * tagged posts the donut is left out and the table reads as a plain list. Donut and table
  * share one highlighted slice: hover previews it, press pins it. With a
  * fixed height (desktop) everything under the header scrolls as one, so the
@@ -59,24 +62,49 @@ const SLICE_NOUN: Record<ContentDimension, string> = {
   styles:   'styles',
 };
 
+const MEASURES: PillOption<ContentMeasure>[] = [
+  { value: 'tags',  label: 'Posts' },
+  { value: 'views', label: 'Views' },
+];
+
+/** Completes a share, e.g. '31.2% of tags'. */
+const SHARE_OF: Record<ContentMeasure, string> = {
+  tags:  'of tags',
+  views: 'of views',
+};
+
+const INFO_TEXT = 'Every post is tagged by type, subject and style. Posts shows how often each one is used, as a share of all tags. Views shows its share of the views, with each post\'s views split evenly across its tags: an estimate, as we cannot tell which tag drew them. Either way the slices add up to 100%. Subjects are grouped under their main topic unless a subtopic stands out. Avg views is the average for posts with that tag. Small slices are grouped into Other.';
+
 export function ContentCard({ content, range, height, style }: Props) {
   const { isMobile } = useAccountLayout();
   // A dimension with a single slice says nothing (e.g. an account that posts
   // only videos), so its tab is hidden until there is something to compare.
-  const segments = DIMENSIONS.filter(d => content[d.value].slices.length > 1);
+  const segments = DIMENSIONS.filter(d => content[d.value].slices.tags.length > 1);
   const [picked, setDimension] = useState<ContentDimension>('subjects');
   const dimension = segments.some(d => d.value === picked) ? picked : (segments[0]?.value ?? picked);
   const breakdown = content[dimension];
-  const groups = useMemo(() => groupSlices(breakdown.slices), [breakdown.slices]);
+  // Without views (none tracked yet) a share of views says nothing.
+  const hasViews = breakdown.slices.views.some(s => s.share > 0);
+  const [pickedMeasure, setMeasure] = useState<ContentMeasure>('tags');
+  const measure = hasViews ? pickedMeasure : 'tags';
+  const slices = breakdown.slices[measure];
+  const groups = useMemo(() => groupSlices(slices), [slices]);
   const prevLabel = prevPeriodLabel(range);
-  // New slices (dimension or data) → nothing highlighted.
+  // New dimension or data → nothing highlighted. Switching the measure keeps
+  // the slice: it is the same tag, measured another way.
   const highlight = useSliceHighlight(breakdown);
+
+  const changeMeasure = (next: ContentMeasure) => {
+    try { track('content_measure_changed', { measure: next, old_measure: measure, dimension }); } catch {}
+    setMeasure(next);
+  };
 
   const donut = (
     <ContentDonut
       breakdown={breakdown}
       groups={groups}
       sliceNoun={SLICE_NOUN[dimension]}
+      shareOf={SHARE_OF[measure]}
       activeKey={highlight.activeKey}
       onSliceHover={highlight.hover}
       onSlicePress={highlight.toggle}
@@ -84,9 +112,10 @@ export function ContentCard({ content, range, height, style }: Props) {
   );
   const table = (
     <ContentTable
-      slices={breakdown.slices}
+      slices={slices}
       groups={groups}
       columnLabel={COLUMN_LABEL[dimension]}
+      shareOf={SHARE_OF[measure]}
       prevLabel={prevLabel}
       highlight={highlight}
     />
@@ -109,7 +138,10 @@ export function ContentCard({ content, range, height, style }: Props) {
     />
   ) : (
     <>
-      <ContentSummary breakdown={breakdown} />
+      {hasViews ? (
+        <PillToggle options={MEASURES} value={measure} onChange={changeMeasure} accessibilityLabel="Share of" />
+      ) : null}
+      <ContentSummary breakdown={breakdown} top={slices[0]} />
       {fewPosts ? table : isMobile ? <>{table}{donut}</> : <>{donut}{table}</>}
       {notes.map(n => <Text key={n} style={styles.note}>{n}</Text>)}
     </>
@@ -119,7 +151,7 @@ export function ContentCard({ content, range, height, style }: Props) {
     <AccountWidget
       height={height}
       style={style}
-      infoText="Every post is tagged by type, subject and style. Slices show how often each one is used, as a share of all tags, so they add up to 100%. Subjects are grouped under their main topic unless a subtopic stands out. Avg views is the average for posts with that tag. Small slices are grouped into Other."
+      infoText={INFO_TEXT}
     >
       <WidgetHeader
         kicker="Content types / subjects / styles"

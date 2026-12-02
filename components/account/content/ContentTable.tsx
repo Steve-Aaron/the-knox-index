@@ -24,12 +24,14 @@ interface Props {
   groups:      SliceGroups;
   /** First column heading, e.g. 'Topic'. */
   columnLabel: string;
+  /** Completes a share for screen readers, e.g. 'of tags'. */
+  shareOf:     string;
   /** 'vs prev week' etc. Null hides the delta column. */
   prevLabel:   string | null;
   highlight:   SliceHighlight;
 }
 
-export function ContentTable({ slices, groups, columnLabel, prevLabel, highlight }: Props) {
+export function ContentTable({ slices, groups, columnLabel, shareOf, prevLabel, highlight }: Props) {
   const contentColumns = useContentColumns();
   const maxShare = slices[0]?.share ?? 0;
   const showDelta = prevLabel != null;
@@ -44,6 +46,7 @@ export function ContentTable({ slices, groups, columnLabel, prevLabel, highlight
       slice={slice}
       color={groups.otherKeys.has(slice.key) ? OTHER_COLOR : sliceColor(i)}
       barRatio={maxShare > 0 ? slice.share / maxShare : 0}
+      shareOf={shareOf}
       showDelta={showDelta}
       dimmed={active != null && !lit(slice.key)}
       pinned={highlight.pinnedKey === slice.key}

@@ -11,7 +11,7 @@ import { useContentColumns } from './contentColumns';
  * ContentRow
  * -----------
  * One slice in the content table: dot, post count, label, average views per
- * post, share of tags, delta, with a share bar underneath. Hover previews and press pins the
+ * post, share (of tags or of views), delta, with a share bar underneath. Hover previews and press pins the
  * slice; dims while another slice is highlighted.
  *
  * One job: render a single content slice.
@@ -21,6 +21,8 @@ interface Props {
   color:     string;
   /** Share of the largest slice — sizes the bar relative to the leader. */
   barRatio:  number;
+  /** Completes the share for screen readers, e.g. 'of tags'. */
+  shareOf:   string;
   showDelta: boolean;
   /** Another slice is highlighted — fade this one back. */
   dimmed:    boolean;
@@ -36,7 +38,7 @@ function fmtDelta(pp: number | null): string {
   return `${pp > 0 ? '+' : ''}${pp.toFixed(1)}pp`;
 }
 
-export function ContentRow({ slice, color, barRatio, showDelta, dimmed, pinned, onHover, onPress }: Props) {
+export function ContentRow({ slice, color, barRatio, shareOf, showDelta, dimmed, pinned, onHover, onPress }: Props) {
   const contentColumns = useContentColumns();
   const pp = slice.deltaPp ?? 0;
   const deltaColor = pp > 0 ? trend.up : pp < 0 ? trend.downPp : neutral.textMid;
@@ -48,7 +50,7 @@ export function ContentRow({ slice, color, barRatio, showDelta, dimmed, pinned, 
       onHoverOut={() => onHover(null)}
       accessibilityRole="button"
       accessibilityState={{ selected: pinned }}
-      accessibilityLabel={`${slice.label}, ${slice.posts} posts, ${(slice.share * 100).toFixed(1)}% of tags`}
+      accessibilityLabel={`${slice.label}, ${slice.posts} posts, ${(slice.share * 100).toFixed(1)}% ${shareOf}`}
       style={[styles.wrap, dimmed && styles.dimmed]}
     >
       <View style={styles.row}>

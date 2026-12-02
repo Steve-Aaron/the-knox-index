@@ -110,6 +110,14 @@ export type RadarScores = Record<RadarAxisKey, number>;
 
 export type ContentDimension = 'type' | 'subjects' | 'styles';
 
+/**
+ * What a slice's share counts:
+ * - tags:  its share of all tag uses, i.e. what the account posts about;
+ * - views: its share of the views, each post's views split evenly across its
+ *   tags. An estimate: we cannot know which tag drew the views.
+ */
+export type ContentMeasure = 'tags' | 'views';
+
 export interface ContentSlice {
   key:      string;
   label:    string;
@@ -119,7 +127,7 @@ export interface ContentSlice {
   views:    number;
   /** views / posts: how posts on this tag perform. */
   avgViews: number;
-  /** Share of all tag uses in the period, 0..1: what the account posts about. */
+  /** Share of the measure in the period, 0..1 (see ContentMeasure). */
   share:    number;
   /** Change in share vs the previous period, in percentage points. Null
    *  when the previous period has nothing to compare with. */
@@ -136,8 +144,8 @@ export interface ContentBreakdown {
   totalViews:         number;
   /** % change of total views vs the previous period. */
   totalViewsDeltaPct: number;
-  /** Sorted by share, descending. */
-  slices:             ContentSlice[];
+  /** The same slices once per measure, each sorted by its share, descending. */
+  slices:             Record<ContentMeasure, ContentSlice[]>;
 }
 
 export interface AccountPost {

@@ -19,6 +19,7 @@ import type {
   AccountProfile,
   ContentBreakdown,
   ContentDimension,
+  ContentMeasure,
   ContentSlice,
   KeyStatRank,
   StandingRow,
@@ -248,33 +249,51 @@ function sliceLabel(key: string): string {
 
 type TagFn = (row: BQAccountPagePostRow) => string[];
 
+interface TagTally {
+  /** Posts carrying the tag: its tag uses. */
+  posts:      number;
+  /** Full views of those posts: they feed the average, never a share. */
+  views:      number;
+  /** Each post's views split evenly across its distinct tags. */
+  splitViews: number;
+}
+
 /**
- * Tag uses per tag, and the full views of the posts that carry it. A post
- * counts once per distinct tag; views are not split across tags, so they
- * feed an average, never a share. Untagged posts are counted apart.
+ * Per tag, the posts that carry it and their views, plus the total of each
+ * measure (the shares' denominators). A post counts once per distinct tag.
+ * Untagged posts are counted apart and left out of both totals.
  */
 function tally(rows: BQAccountPagePostRow[], tags: TagFn) {
-  const byTag = new Map<string, { posts: number; views: number }>();
-  let uses = 0;
+  const byTag = new Map<string, TagTally>();
+  const total: Record<ContentMeasure, number> = { tags: 0, views: 0 };
   let untagged = 0;
   for (const row of rows) {
     const keys = [...new Set(tags(row))];
     if (keys.length === 0) { untagged += 1; continue; }
     for (const key of keys) {
-      const t = byTag.get(key) ?? { posts: 0, views: 0 };
-      t.posts += 1;
-      t.views += row.views;
+      const t = byTag.get(key) ?? { posts: 0, views: 0, splitViews: 0 };
+      t.posts      += 1;
+      t.views      += row.views;
+      t.splitViews += row.views / keys.length;
       byTag.set(key, t);
-      uses += 1;
     }
+    total.tags  += keys.length;
+    total.views += row.views;
   }
-  return { byTag, uses, untagged };
+  return { byTag, total, untagged };
 }
 
+/** How much of each measure a tag holds (see ContentMeasure). */
+const MEASURE_AMOUNT: Record<ContentMeasure, (t: TagTally) => number> = {
+  tags:  t => t.posts,
+  views: t => t.splitViews,
+};
+
 /**
- * Every tag as a slice, by share of tag uses (what the account mostly posts
- * about), largest first. Grouping the tail into "Other" for the donut is a
- * display rule, so it happens client-side (contentGroups.ts).
+ * Every tag as a slice, once per measure: by share of tag uses (what the
+ * account mostly posts about) and by share of views, each largest first.
+ * Grouping the tail into "Other" for the donut is a display rule, so it
+ * happens client-side (contentGroups.ts).
  */
 function buildBreakdown(
   current: BQAccountPagePostRow[],
@@ -286,20 +305,25 @@ function buildBreakdown(
   const cur  = tally(current, tags);
   const prev = tally(previous, tags);
 
-  const share     = (n: number, total: number) => (total > 0 ? n / total : 0);
-  const prevShare = (key: string) => share(prev.byTag.get(key)?.posts ?? 0, prev.uses);
-
-  const slices: ContentSlice[] = [...cur.byTag.entries()]
-    .sort((a, b) => b[1].posts - a[1].posts || b[1].views - a[1].views)
-    .map(([key, t]) => ({
-      key,
-      label:    sliceLabel(key),
-      posts:    t.posts,
-      views:    t.views,
-      avgViews: Math.round(t.views / t.posts),
-      share:    share(t.posts, cur.uses),
-      deltaPp:  prev.uses > 0 ? (share(t.posts, cur.uses) - prevShare(key)) * 100 : null,
-    }));
+  const slicesBy = (measure: ContentMeasure): ContentSlice[] => {
+    const amount = MEASURE_AMOUNT[measure];
+    const share = (t: TagTally | undefined, total: number) => (t && total > 0 ? amount(t) / total : 0);
+    const prevTotal = prev.total[measure];
+    return [...cur.byTag.entries()]
+      .map(([key, t]) => {
+        const s = share(t, cur.total[measure]);
+        return {
+          key,
+          label:    sliceLabel(key),
+          posts:    t.posts,
+          views:    t.views,
+          avgViews: Math.round(t.views / t.posts),
+          share:    s,
+          deltaPp:  prevTotal > 0 ? (s - share(prev.byTag.get(key), prevTotal)) * 100 : null,
+        };
+      })
+      .sort((a, b) => b.share - a.share || b.posts - a.posts || b.views - a.views);
+  };
 
   return {
     totalPosts:         current.length,
@@ -308,7 +332,7 @@ function buildBreakdown(
     avgViewsPerPost:    current.length ? Math.round(totalViews / current.length) : 0,
     totalViews,
     totalViewsDeltaPct: prevViews > 0 ? ((totalViews - prevViews) / prevViews) * 100 : 0,
-    slices,
+    slices:             { tags: slicesBy('tags'), views: slicesBy('views') },
   };
 }
 

@@ -13,8 +13,8 @@ import { OTHER_COLOR, sliceColor } from './contentPalette';
 /**
  * ContentDonut
  * -------------
- * Each slice's share of the tags as a ring, with the tagged post count in the
- * centre. Small slices share one grey "Other" segment (see contentGroups).
+ * Each slice's share (of tags or of views) as a ring, with the tagged post
+ * count in the centre. Small slices share one grey "Other" segment (see contentGroups).
  * While a slice is highlighted the centre shows that slice instead: its
  * label, share and average views per post.
  *
@@ -25,6 +25,8 @@ interface Props {
   groups:         SliceGroups;
   /** Plural for the "Other (12 subjects)" label. */
   sliceNoun:      string;
+  /** Completes the centre share, e.g. 'of tags'. */
+  shareOf:        string;
   activeKey:      string | null;
   onSliceHover:   (key: string | null) => void;
   onSlicePress:   (key: string) => void;
@@ -34,7 +36,7 @@ const MAX_SIZE = 260;
 /** Ring thickness as a share of the diameter: 30px on the 260px Figma donut. */
 const THICKNESS = 30 / 260;
 
-export function ContentDonut({ breakdown, groups, sliceNoun, activeKey, onSliceHover, onSlicePress }: Props) {
+export function ContentDonut({ breakdown, groups, sliceNoun, shareOf, activeKey, onSliceHover, onSlicePress }: Props) {
   const [width, onLayout] = useLayoutWidth();
   const size = Math.min(width, MAX_SIZE);
 
@@ -68,7 +70,7 @@ export function ContentDonut({ breakdown, groups, sliceNoun, activeKey, onSliceH
             <>
               <Text style={[styles.kicker, styles.centreLabel]} numberOfLines={1}>{active.label}</Text>
               <Text style={styles.total}>{(active.share * 100).toFixed(1)}%</Text>
-              <Text style={[styles.delta, styles.share]}>{active.sub ?? 'of tags'}</Text>
+              <Text style={[styles.delta, styles.share]}>{active.sub ?? shareOf}</Text>
             </>
           ) : (
             <>
