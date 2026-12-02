@@ -36,6 +36,7 @@ import { HeaderNav } from '@/components/primitives/HeaderNav';
 import { PageContainer } from '@/components/primitives/PageContainer';
 import { SquareButton } from '@/components/primitives/SquareButton';
 import { HomeHero } from '@/components/dashboard/HomeHero';
+import { RecountStories } from '@/components/recount/RecountStories';
 import { Interstitial } from '@/components/primitives/Interstitial';
 import { DevPanel } from '@/components/primitives/DevPanel';
 import { getDevPreview, setDevPreview, type DevPreviewState } from '@/lib/devPreview';
@@ -440,6 +441,11 @@ function DashboardScreenInner() {
           onScroll={handleHeroScroll}
           scrollEventThrottle={32}
         >
+
+          {/* Recount 2026 stories: logged-in users, leaderboard order (#1 first) */}
+          <PageContainer inset={hPad}>
+            <RecountStories ranked={ranked} enabled={hasFullAccess} />
+          </PageContainer>
 
           {/* ── 0. Hero — editorial 100vh layout, includes KeyFindings strip ──── */}
           <HomeHero politicians={politicians} range={range} totalPostsInDb={totalPostsInDb} totalViewsInDb={totalViewsInDb} topPost={topPost} ready={heroReady} />

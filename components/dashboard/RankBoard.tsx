@@ -5,7 +5,6 @@ import { DashCard } from '@/components/primitives/DashCard';
 import { DevLabel } from '@/components/primitives/DevLabel';
 import { SkeletonBlock } from '@/components/primitives/SkeletonBlock';
 import { RankBoardRow } from './RankBoardRow';
-import { useRecountLookup, recountNameFor } from '@/lib/recount';
 import { ViewTabs, VIEW_ACCOUNT_TYPES, type ViewType } from './ViewTabs';
 import { useTenant } from '@/hooks/useTenant';
 import { labelForGroupKey } from '@/data/grouping';
@@ -61,8 +60,6 @@ const LABELS: Record<ScoreKey, string> = {
 };
 
 export function RankBoard({ politicians, activeId, headlineKey, timeRangeLabel, onSelect, panelHeight, isRegistered = false, isLifetime = true, engReference = 15 }: Props) {
-  // Recount 2026: logged-in users can play an MP's Recount from their avatar
-  const recountLookup = useRecountLookup(isRegistered);
   const tenant = useTenant();
   const [viewType, setViewType]       = useState<ViewType>('all');
   const [partyFilter, setPartyFilter] = useState<GroupKey | null>(null);
@@ -298,7 +295,6 @@ export function RankBoard({ politicians, activeId, headlineKey, timeRangeLabel, 
                       engReference={engReference}
                       active={p.id === activeId}
                       onPress={() => onSelect(p.id)}
-                      recountName={isRegistered ? recountNameFor(recountLookup, p) : undefined}
                     />
                   ))}
 

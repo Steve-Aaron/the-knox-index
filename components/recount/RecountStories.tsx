@@ -1,0 +1,126 @@
+import React, { useMemo, useRef } from 'react';
+import { FlatList, Image, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import type { Politician } from '@/data/types';
+import { colourFor } from '@/theme/colors';
+import { openRecount, recountNameFor, useRecountLookup, useRecountWatched, type RecountItem } from '@/lib/recount';
+import { KNOX_GRADIENT } from './RecountRing';
+
+interface Props {
+  /** The leaderboard, already in rank order (#1 first). */
+  ranked:  Politician[];
+  /** Only logged-in users see the row. */
+  enabled: boolean;
+}
+
+const AVATAR = 62;
+
+/**
+ * RecountStories
+ * --------------
+ * Instagram-style row of profile pictures at the top of the home page, in
+ * leaderboard order. Tapping one plays that MP's Recount 2026 full screen;
+ * next/previous in the player follow the row. Watched ones turn grey.
+ */
+export function RecountStories({ ranked, enabled }: Props) {
+  const lookup = useRecountLookup(enabled);
+  const watched = useRecountWatched();
+  const { width } = useWindowDimensions();
+  const phone = width <= 600;
+  const list = useRef<FlatList<Story>>(null);
+  const offset = useRef(0);
+
+  const stories = useMemo<Story[]>(() => {
+    if (!lookup) return [];
+    const out: Story[] = [];
+    for (const p of ranked) {
+      const key = recountNameFor(lookup, p);
+      if (key && !out.some(s => s.key === key)) out.push({ key, p });
+    }
+    return out;
+  }, [lookup, ranked]);
+
+  if (!enabled || Platform.OS !== 'web' || stories.length === 0) return null;
+
+  const queue: RecountItem[] = stories.map(s => ({ key: s.key, label: s.p.name }));
+  const scrollBy = (dx: number) => list.current?.scrollToOffset({ offset: Math.max(0, offset.current + dx), animated: true });
+
+  return (
+    <View style={styles.wrap}>
+      <View style={styles.head}>
+        <View style={styles.bandWrap}>
+          <LinearGradient colors={KNOX_GRADIENT as unknown as [string, string, ...string[]]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
+          <Text style={styles.band}>RECOUNT 2026</Text>
+        </View>
+        <Text style={styles.sub} numberOfLines={phone ? 2 : 1}>Every MP's year on social media, as a story. Tap a face to watch.</Text>
+        {!phone && (
+          <View style={styles.arrows}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Scroll back" onPress={() => scrollBy(-(width * 0.7))} style={styles.arrow}><Text style={styles.arrowText}>‹</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Scroll on" onPress={() => scrollBy(width * 0.7)} style={styles.arrow}><Text style={styles.arrowText}>›</Text></Pressable>
+          </View>
+        )}
+      </View>
+      <FlatList
+        ref={list}
+        horizontal
+        data={stories}
+        keyExtractor={s => s.key}
+        showsHorizontalScrollIndicator={false}
+        onScroll={e => { offset.current = e.nativeEvent.contentOffset.x; }}
+        scrollEventThrottle={64}
+        initialNumToRender={16}
+        windowSize={5}
+        contentContainerStyle={styles.row}
+        renderItem={({ item, index }) => (
+          <StoryCircle story={item} rank={index + 1} seen={watched.has(item.key)} onPress={() => openRecount(queue, index)} />
+        )}
+      />
+    </View>
+  );
+}
+
+interface Story { key: string; p: Politician }
+
+function StoryCircle({ story, rank, seen, onPress }: { story: Story; rank: number; seen: boolean; onPress: () => void }) {
+  const { p } = story;
+  const [err, setErr] = React.useState(false);
+  const surname = p.name.split(' ').slice(-1)[0];
+  const outer = AVATAR + 8;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Watch ${p.name}'s Recount 2026, number ${rank}`}
+      style={({ hovered }: any) => [styles.item, hovered ? { transform: [{ translateY: -2 }] } : null]}>
+      <View style={{ width: outer, height: outer, alignItems: 'center', justifyContent: 'center' }}>
+        {seen
+          ? <View style={[styles.ring, { width: outer, height: outer, borderRadius: outer / 2, backgroundColor: '#4D575C' }]} />
+          : <LinearGradient colors={KNOX_GRADIENT as unknown as [string, string, ...string[]]} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={[styles.ring, { width: outer, height: outer, borderRadius: outer / 2 }]} />}
+        <View style={{ width: AVATAR + 2, height: AVATAR + 2, borderRadius: (AVATAR + 2) / 2, backgroundColor: '#07070B', alignItems: 'center', justifyContent: 'center' }}>
+          {p.avatarUrl && !err
+            ? <Image source={{ uri: p.avatarUrl }} onError={() => setErr(true)} style={{ width: AVATAR - 4, height: AVATAR - 4, borderRadius: (AVATAR - 4) / 2 }} />
+            : <View style={{ width: AVATAR - 4, height: AVATAR - 4, borderRadius: (AVATAR - 4) / 2, backgroundColor: colourFor(p.groupKey).base, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={styles.initials}>{p.avatarInitials}</Text>
+              </View>}
+        </View>
+        <View style={styles.rank}><Text style={styles.rankText}>{rank}</Text></View>
+      </View>
+      <Text style={[styles.label, seen ? { color: '#A8A8BA' } : null]} numberOfLines={1}>{surname}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap:      { paddingTop: 16, paddingBottom: 12, gap: 12 },
+  head:      { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
+  bandWrap:  { overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 4 },
+  band:      { color: '#F4F5FF', fontSize: 12, fontWeight: '800', letterSpacing: 1.4 },
+  sub:       { color: '#A8A8BA', fontSize: 13, flexShrink: 1 },
+  arrows:    { flexDirection: 'row', gap: 6, marginLeft: 'auto' },
+  arrow:     { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: '#2A2A38', alignItems: 'center', justifyContent: 'center' },
+  arrowText: { color: '#F4F5FF', fontSize: 18, lineHeight: 20 },
+  row:       { gap: 14, paddingRight: 16 },
+  item:      { width: 76, alignItems: 'center', gap: 6 },
+  ring:      { position: 'absolute' },
+  initials:  { color: '#fff', fontWeight: '700', fontSize: 18 },
+  rank:      { position: 'absolute', left: -2, bottom: -2, minWidth: 22, height: 22, paddingHorizontal: 5, borderRadius: 11, backgroundColor: '#07070B', borderWidth: 1, borderColor: '#2A2A38', alignItems: 'center', justifyContent: 'center' },
+  rankText:  { color: '#F4F5FF', fontSize: 10, fontWeight: '700' },
+  label:     { color: '#F4F5FF', fontSize: 12, fontWeight: '500', maxWidth: 76 },
+});
