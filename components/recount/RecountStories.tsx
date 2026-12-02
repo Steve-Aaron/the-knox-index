@@ -55,9 +55,10 @@ export function RecountStories({ ranked, all, enabled }: Props) {
   return (
     <View style={styles.wrap}>
       <View style={styles.head}>
-        <View style={styles.bandWrap}>
-          <LinearGradient colors={KNOX_GRADIENT as unknown as [string, string, ...string[]]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
-          <Text style={styles.band}>RECOUNT 2026</Text>
+        {/* the Recount 2026 lockup, as on the Recount pages: RECOUNT over 20 · 26 spread to the same width */}
+        <View style={styles.logo} accessibilityRole="header" accessibilityLabel="Recount 2026">
+          <Text style={styles.logoText}>RECOUNT</Text>
+          <View style={styles.logoYear}><Text style={styles.logoText}>20</Text><Text style={styles.logoText}>26</Text></View>
         </View>
         <Text style={styles.sub} numberOfLines={phone ? 2 : 1}>Every MP's year on social media. Tap to watch.</Text>
         {!phone && (
@@ -115,8 +116,9 @@ const StoryCircle = React.memo(function StoryCircle({ story, rank, seen, onPress
 const styles = StyleSheet.create({
   wrap:      { paddingTop: 8, paddingBottom: 24, gap: 14 },
   head:      { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
-  bandWrap:  { overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 4 },
-  band:      { color: '#F4F5FF', fontFamily: font.bold, fontSize: 12, fontWeight: weight.bold, letterSpacing: 1.8 },
+  logo:      { alignSelf: 'flex-start' },
+  logoYear:  { flexDirection: 'row', justifyContent: 'space-between' },
+  logoText:  { color: '#F4F5FF', fontFamily: font.bold, fontSize: 20, lineHeight: 22, fontWeight: weight.bold },
   sub:       { color: '#A8A8BA', fontFamily: font.ui, fontSize: 14, fontWeight: weight.regular, flexShrink: 1 },
   arrows:    { flexDirection: 'row', gap: 6, marginLeft: 'auto' },
   arrow:     { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: '#2A2A38', alignItems: 'center', justifyContent: 'center' },
