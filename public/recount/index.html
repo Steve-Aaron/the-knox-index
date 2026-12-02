@@ -35,6 +35,18 @@ p{margin:0}
 .phone{position:relative;overflow:hidden;border-radius:18px;background:var(--offblack);isolation:isolate;flex:none}
 @media (max-width:480px){.app{padding-block:6px 0;gap:6px}.phone{border-radius:14px 14px 0 0}}
 .stage{position:absolute;left:0;top:0;width:396px;height:859px;transform-origin:0 0}
+/* phones: the story fills the whole screen; the stage widens to the screen's shape and the screen sits in the middle, with the background shapes running out to the edges (as in the downloaded image) */
+@media (max-width:600px){.app{height:100vh;height:100dvh;padding:0;gap:0}.fit{align-items:stretch}.phone{border-radius:0}}
+.stage.wide .card{left:var(--off);right:auto;width:396px;overflow:visible}
+.stage.wide{overflow:hidden}
+.stage.wide .chrome{translate:var(--off) 0}
+.stage.wide .card .layer{left:calc(-1*var(--off))!important;width:calc(396px + 2*var(--off))!important}
+.stage.wide .card .cshape{left:calc(-1*var(--off));width:calc(396px + 2*var(--off))}
+.stage.wide .card .vchevs,.stage.wide .card .dchevs{left:calc(-1*var(--off));right:calc(-1*var(--off))}
+.stage.wide .card .vchev{width:auto;left:0;right:0;clip-path:polygon(0 0,100% 0,100% 567px,calc(var(--off) + 203px) 727px,0 479px)}
+.stage.wide .card .dchev{width:auto;left:0;right:0;clip-path:polygon(0 275px,calc(var(--off) + 192px) 96px,100% 359px,100% 100%,0 100%)}
+/* final card when views is the big number: spread the rows so there is no empty band above the logo */
+.smv .smrank{top:228px}.smv .smcap{top:318px}.smv>.rule{top:358px!important}.smv .smstat2{top:392px}.smv .smwm{top:490px}.smcard.smv{height:540px}
 
 /* chrome, positioned exactly as in the Figma frames */
 .chrome{position:absolute;inset:0;z-index:20;pointer-events:none}
@@ -1209,7 +1221,7 @@ function summary(m){
       <p class="c smyear">2027</p>
       <div class="abs recount smrecount"><div>RECOUNT</div><div>2026</div></div>
     </div>
-    <div class="smcard">
+    <div class="smcard${top1?'':' smv'}">
       <div class="c smtitle"><span>RECOUNT 2026</span></div>
       <img class="abs smavatar" src="${m.avatar}" alt="">
       <div class="smwho"><div class="smname">${esc(m.name)}</div><div class="smjob">${esc(m.job)}</div><div class="smparty">${esc(m.party)}</div></div>
@@ -1250,11 +1262,25 @@ const cardsEl=document.getElementById('cards'),barsEl=document.getElementById('b
 document.getElementById('klogo').innerHTML=SVG.k;
 document.getElementById('share').innerHTML=SVG.download;
 let cards=[],idx=0,t0=0,elapsed=0,paused=false,cur=null,lbHold=false; // lbHold: the story is held because someone is browsing the leaderboard, so the music keeps going
+const MOBILE=matchMedia('(max-width:600px)');
 function fit(){
   const r=fitEl.getBoundingClientRect();
+  if(MOBILE.matches&&r.width&&r.height){
+    // fill the screen: scale to the height and widen the stage to the screen's shape; on very tall screens scale to the width and centre vertically
+    let s=r.height/H,wv=r.width/s,top=0,left=0;
+    if(wv<W){s=r.width/W;wv=W;top=(r.height-H*s)/2}
+    // on unusually wide screens stop widening at 70px a side; the rest takes the slide's colour
+    if(wv>W+140){wv=W+140;left=(r.width-wv*s)/2}
+    phone.style.width=r.width+'px';phone.style.height=r.height+'px';
+    stage.classList.add('wide');stage.style.width=wv+'px';stage.style.setProperty('--off',((wv-W)/2)+'px');
+    stage.style.top=top+'px';stage.style.left=left+'px';stage.style.transform=`scale(${s})`;paintEdges();return}
+  stage.classList.remove('wide');stage.style.width='';stage.style.top='';stage.style.left='';
   const s=Math.min(r.width/W,r.height/H);
   phone.style.width=W*s+'px';phone.style.height=H*s+'px';stage.style.transform=`scale(${s})`;
 }
+// the strip outside the 396px screen takes the current slide's background colour
+function paintEdges(){if(!stage.classList.contains('wide'))return;const c=cards[idx];const bg=c?getComputedStyle(c).backgroundColor:'';stage.style.background=bg;phone.style.background=bg}
+MOBILE.addEventListener?.('change',fit);
 addEventListener('resize',fit);
 const hex2rgb=h=>{h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.substr(i,2),16))};
 const lum=h=>{const [r,g,b]=hex2rgb(h).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};
@@ -1357,6 +1383,7 @@ function show(i,dir=1){
 }
 function activate(i,dir,keep){
   idx=i;
+  requestAnimationFrame(paintEdges);
   cards.forEach(c=>{if(c!==keep)c.classList.remove('on','fade','leaving','out','revealing')});
   const c=cards[idx];
   void c.offsetWidth;
@@ -1653,6 +1680,8 @@ async function snapshot(){
     // show the screen in its finished state: every animation at its end, every number at its final value
     stage.classList.add('snap');
     const restore=[],undo=[];c._restore=restore;c._undo=undo;
+    // the phone full-screen layout steps aside while the story image is made, which has its own 9:16 frame
+    if(stage.classList.contains('wide')){stage.classList.remove('wide');undo.push(()=>stage.classList.add('wide'))}
     const set=(el,css)=>{if(!el)return;restore.push([el,el.getAttribute('style')]);el.style.cssText+=';'+css};
     // story-shaped frame: widen the stage to 9:16 and centre the screen in it, letting the background shapes run out to the edges
     const W2=Math.round(H*1080/1920),off=(W2-W)/2;
@@ -1705,7 +1734,7 @@ async function snapshot(){
     await document.fonts.ready;
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
     const skip=n=>!(n.tagName==='VIDEO'||n.classList&&((n.classList.contains('card')&&n!==c)||n.id==='bars'||n.id==='barhits'||n.id==='watchLbl'||n.classList.contains('cbtn')||n.classList.contains('toast')||n.classList.contains('wipeov')||n.classList.contains('mute')||n.classList.contains('smglow')||n.classList.contains('smshare')||n.classList.contains('smlink')||n.classList.contains('lbMore')));
-    const shot=await htmlToImage.toCanvas(stage,{width:W2,height:H,pixelRatio:1920/H,style:{transform:'none'},filter:skip});
+    const shot=await htmlToImage.toCanvas(stage,{width:W2,height:H,pixelRatio:1920/H,style:{transform:'none',top:'0px',left:'0px'},filter:skip});
     const out=document.createElement('canvas');out.width=1080;out.height=1920;
     const g=out.getContext('2d');g.fillStyle=getComputedStyle(c).backgroundColor;g.fillRect(0,0,1080,1920);
     g.drawImage(shot,Math.round((1080-shot.width)/2),0);
