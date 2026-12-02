@@ -24,6 +24,8 @@ interface Props {
   value:     PlatformFilter;
   onChange:  (next: PlatformFilter) => void;
   label?:    string;
+  /** 4px between circles instead of 8 (the mobile filter controls). */
+  dense?:    boolean;
 }
 
 const SIZE = 36;
@@ -54,11 +56,11 @@ function Glyph({ logo, on }: { logo: Logo; on: boolean }) {
   });
 }
 
-export function PlatformLogoFilter({ platforms, value, onChange, label = 'PLATFORM' }: Props) {
+export function PlatformLogoFilter({ platforms, value, onChange, label = 'PLATFORM', dense = false }: Props) {
   const allOn = value === 'all';
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, dense && styles.rowDense]}>
       <DevLabel name="PlatformLogoFilter" />
       {label ? <Text style={styles.label}>{label}</Text> : null}
 
@@ -109,11 +111,34 @@ export function PlatformLogoFilter({ platforms, value, onChange, label = 'PLATFO
   );
 }
 
+/**
+ * The selected platform alone, as one circle: the compact sticky filter bar
+ * shows it and opens the platform choice on press.
+ */
+export function PlatformChip({ value, onPress }: { value: PlatformFilter; onPress: () => void }) {
+  const label = value === 'all' ? 'All platforms' : BRAND[value].name;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Platform: ${label}`}
+      style={({ pressed }) => [styles.circle, styles.selected, pressed && styles.pressed]}
+    >
+      {value === 'all'
+        ? <Text style={[styles.allText, styles.allTextOn]}>ALL</Text>
+        : <Glyph logo={value} on />}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems:    'center',
     gap:           spacing.sm,
+  },
+  rowDense: {
+    gap: spacing.xs,
   },
   label: {
     ...type.caption,
