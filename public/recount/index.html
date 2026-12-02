@@ -1753,6 +1753,8 @@ phone.addEventListener('pointerdown',()=>{
 document.addEventListener('keydown',startMusic);
 
 const pick=document.getElementById('pick');
+// on the Knox Index site (/recount/<name>, loaded with ?site=1) there is no MP dropdown: each page shows one MP
+if(new URLSearchParams(location.search).has('site'))document.querySelector('nav.review').style.display='none';
 // which MP: #slug, #urlslug, or the last part of the path (/recount/andyburnham)
 function keyFromUrl(){const h=decodeURIComponent(location.hash.slice(1));if(h)return h;const seg=location.pathname.split('/').filter(Boolean).pop()||'';return seg.replace(/\.html$/,'')}
 function findEntry(k){k=(k||'').toLowerCase();return MANIFEST.find(e=>e.slug===k||e.urlSlug===k)||MANIFEST[0]}

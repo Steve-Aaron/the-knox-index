@@ -26,7 +26,7 @@ export default function RecountScreen() {
   return (
     <iframe
       title="Knox Recount 2026"
-      src={`/recount/index.html#${key}`}
+      src={`/recount/index.html?site=1#${key}`}
       allow="autoplay; fullscreen; clipboard-write"
       style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', border: 0, background: '#07070B' }}
     />
