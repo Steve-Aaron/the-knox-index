@@ -25,7 +25,17 @@ export function RecountPlayer() {
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+    // the phone's back gesture (or the browser's back button) closes the player and stays on the site
+    window.history.pushState({ recountPlayer: true }, '');
+    const onPop = () => { popped = true; closeRecount(); };
+    let popped = false;
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('popstate', onPop);
+      document.body.style.overflow = prev;
+      if (!popped && window.history.state?.recountPlayer) window.history.back();
+    };
   }, [!!state]);
 
   if (!state || Platform.OS !== 'web') return null;
@@ -43,10 +53,7 @@ export function RecountPlayer() {
   return (
     <View style={styles.overlay as any}>
       <View style={[styles.bar, phone ? null : styles.barDesk]}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.kicker}>RECOUNT 2026{many ? `  ·  ${index + 1} of ${queue.length}` : ''}</Text>
-          {!!item.label && <Text style={styles.name} numberOfLines={1}>{item.label}</Text>}
-        </View>
+        <View style={{ flex: 1 }} />
         {many && btn('Previous MP', () => stepRecount(-1), '‹', index === 0)}
         {many && btn('Next MP', () => stepRecount(1), '›')}
         {btn('Close Recount', closeRecount, '✕')}
@@ -68,8 +75,6 @@ const styles = StyleSheet.create({
   overlay:  { position: 'fixed' as any, top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000, backgroundColor: '#07070B' },
   bar:      { height: 52, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, backgroundColor: '#07070B' },
   barDesk:  { paddingHorizontal: 24, height: 60 },
-  kicker:   { color: '#A8A8BA', fontSize: 11, fontWeight: '600', letterSpacing: 1.2 },
-  name:     { color: '#F4F5FF', fontSize: 15, fontWeight: '700', marginTop: 2 },
   btn:      { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(244,245,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   btnHover: { backgroundColor: 'rgba(244,245,255,0.24)' },
   btnText:  { color: '#F4F5FF', fontSize: 18, fontWeight: '600', lineHeight: 20 },
