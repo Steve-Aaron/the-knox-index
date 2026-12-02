@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { markWatched, readRecountQueue, recountHref } from '@/lib/recount';
+import { clearRecountQueue, markWatched, readRecountQueue, recountHref } from '@/lib/recount';
 
 /**
  * RecountScreen  (/recount/[name])
@@ -12,16 +12,17 @@ import { markWatched, readRecountQueue, recountHref } from '@/lib/recount';
  * The Recount itself is a static page in public/recount/ (index.html + data/ + media/);
  * this route shows it full screen and passes the account name in the hash.
  *
- * Opened from the home page's stories row (?from=site), a slim bar adds previous /
+ * Opened from the home page's stories row (the row's order is in this tab's
+ * sessionStorage and includes this MP), a slim bar adds previous /
  * next along the row and a close button back to the site. Opened any other way
  * (a QR code, a shared link) there is no bar, so nobody is taken out by accident.
  */
 export default function RecountScreen() {
-  const { name, from } = useLocalSearchParams<{ name: string; from?: string }>();
+  const { name } = useLocalSearchParams<{ name: string }>();
   const key = String(name ?? '').toLowerCase();
-  const fromSite = from === 'site';
-  const queue = useMemo(() => (fromSite && Platform.OS === 'web' ? readRecountQueue() : []), [fromSite]);
+  const queue = useMemo(() => (Platform.OS === 'web' ? readRecountQueue() : []), []);
   const index = queue.indexOf(key);
+  const fromSite = index >= 0;
 
   useEffect(() => { if (fromSite && key) markWatched(key); }, [fromSite, key]);
 
@@ -33,8 +34,8 @@ export default function RecountScreen() {
     );
   }
 
-  const go = (i: number) => { if (i >= 0 && i < queue.length) router.replace(recountHref(queue[i], true) as any); };
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/uk' as any));
+  const go = (i: number) => { if (i >= 0 && i < queue.length) router.replace(recountHref(queue[i]) as any); };
+  const close = () => { clearRecountQueue(); if (router.canGoBack()) router.back(); else router.replace('/uk' as any); };
 
   const btn = (label: string, onPress: () => void, text: string, disabled = false) => (
     <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label}
@@ -47,8 +48,8 @@ export default function RecountScreen() {
     <View style={styles.root as any}>
       {fromSite && (
         <View style={styles.bar}>
-          {index >= 0 && queue.length > 1 && btn('Previous MP', () => go(index - 1), '‹', index === 0)}
-          {index >= 0 && queue.length > 1 && btn('Next MP', () => go(index + 1), '›', index === queue.length - 1)}
+          {queue.length > 1 && btn('Previous MP', () => go(index - 1), '‹', index === 0)}
+          {queue.length > 1 && btn('Next MP', () => go(index + 1), '›', index === queue.length - 1)}
           {btn('Back to the Knox Index', close, '✕')}
         </View>
       )}

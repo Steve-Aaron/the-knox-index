@@ -50,9 +50,10 @@ export function recountNameFor(l: Lookup | null, p: { personId?: string; slug?: 
 //
 // There is ONE Recount page per MP: /recount/<name> (app/recount/[name].tsx,
 // which shows the static Recount in public/recount/). A QR code opens it on its
-// own. The home page's stories row opens the same page with ?from=site and
-// leaves the row's order in sessionStorage, so the page shows previous / next /
-// close only for people who came from the site.
+// own. The home page's stories row opens the same address but first leaves the
+// row's order in this tab's sessionStorage, so the page shows previous / next /
+// close only for people who came from the site (a QR code opens a fresh tab
+// with nothing stored). The address stays clean: /recount/<name>.
 
 /** Knox brand gradient, as on the Recount pages. */
 export const KNOX_GRADIENT = ['#FF9363', '#F67374', '#E83C91', '#933A89', '#553984'] as const;
@@ -78,17 +79,21 @@ export function useRecountWatched(): Set<string> {
   return useSyncExternalStore(subscribe, () => watched, () => watched);
 }
 
-export const recountHref = (key: string, fromSite = false) =>
-  `/recount/${encodeURIComponent(key)}${fromSite ? '?from=site' : ''}`;
+export const recountHref = (key: string) => `/recount/${encodeURIComponent(key)}`;
 
 /** From the stories row: remember the row's order, then go to that MP's Recount page. */
 export function openRecount(keys: string[], index: number) {
   try { sessionStorage.setItem(QUEUE_KEY, JSON.stringify(keys)); } catch { /* private mode */ }
   markWatched(keys[index]);
-  router.push(recountHref(keys[index], true) as any);
+  router.push(recountHref(keys[index]) as any);
 }
 
 /** The stories row's order, if the visitor came from the site in this tab. */
 export function readRecountQueue(): string[] {
   try { return JSON.parse(sessionStorage.getItem(QUEUE_KEY) || '[]'); } catch { return []; }
+}
+
+/** Leaving the Recount for the site: forget the row, so a later QR or shared link in this tab shows no bar. */
+export function clearRecountQueue() {
+  try { sessionStorage.removeItem(QUEUE_KEY); } catch { /* private mode */ }
 }
