@@ -21,6 +21,13 @@ import { PostsTable } from '@/components/dashboard/PostsTable';
 import { MobileSection } from '@/components/primitives/MobileSection';
 import { LoadingScreen } from '@/components/dashboard/LoadingScreen';
 import { TimeRangePicker, TimeRange } from '@/components/dashboard/TimeRangePicker';
+import { FilterControls } from '@/components/dashboard/FilterControls';
+import { StickyFilterBar } from '@/components/dashboard/StickyFilterBar';
+import { FilterSheet } from '@/components/dashboard/FilterSheet';
+import {
+  trackScroll, stickyBarVisible,
+  type DashboardFilters, type FilterSection, type ScrollTrack,
+} from '@/lib/stickyFilters';
 import { GroupLeaderboard } from '@/components/dashboard/GroupLeaderboard';
 import { AccountsInterstitial } from '@/components/dashboard/AccountsInterstitial';
 import { TopicCloud } from '@/components/dashboard/TopicCloud';
@@ -92,6 +99,10 @@ const PREV_LABELS: Record<TimeRange, string> = {
   lifetime:  '',
 };
 
+/** The period the dashboard opens on, and the filter sheet's Reset goes back to. */
+const DEFAULT_RANGE: TimeRange = 'week';
+const DEFAULT_SORT: LeaderboardSortKey = 'knoxFactor';
+
 /** Fixed height for the three panels when side-by-side. */
 const PANEL_HEIGHT = 620;
 
@@ -109,8 +120,8 @@ function DashboardScreenInner() {
   const sectionRef = useSectionTracking();
 
   // Default to 'Yesterday' for everyone (logged-in or not).
-  const [range, setRange]           = useState<TimeRange>('week');
-  const [sortKey, setSortKey]       = useState<LeaderboardSortKey>('knoxFactor');
+  const [range, setRange]           = useState<TimeRange>(DEFAULT_RANGE);
+  const [sortKey, setSortKey]       = useState<LeaderboardSortKey>(DEFAULT_SORT);
   const [activeId, setActiveId]     = useState<string>('');
   const [showAccounts, setShowAccounts] = useState(false);
   // Party key on The Knox Index, region key on World Leaders — see data/grouping.ts.
@@ -153,6 +164,34 @@ function DashboardScreenInner() {
     );
   }, []);
 
+  // Sticky filters: the bar shows once the page's own filter controls have
+  // scrolled out of view (lib/stickyFilters.ts). Their bottom edge is measured
+  // against the scroll content, again whenever the content above them resizes.
+  const controlsRef       = useRef<View>(null);
+  const controlsBottomRef = useRef<number | null>(null);
+  const scrollTrackRef    = useRef<ScrollTrack>({ y: 0, direction: 'down' });
+  const [stickyVisible, setStickyVisible] = useState(false);
+  const measureControls = useCallback(() => {
+    const sv: any = scrollViewRef.current;
+    const innerNode = sv?.getInnerViewNode?.() ?? sv;
+    controlsRef.current?.measureLayout(
+      innerNode,
+      (_x, y, _w, h) => { controlsBottomRef.current = y + h; },
+      () => { controlsBottomRef.current = null; },
+    );
+  }, []);
+  const handleScroll = (e: any) => {
+    handleHeroScroll(e);
+    const y = e?.nativeEvent?.contentOffset?.y ?? 0;
+    scrollTrackRef.current = trackScroll(scrollTrackRef.current, y);
+    setStickyVisible(stickyBarVisible({
+      y,
+      controlsBottom: controlsBottomRef.current,
+      direction:      scrollTrackRef.current.direction,
+      onScrollUpOnly: isMobile,
+    }));
+  };
+
   // Selecting a style from the Style League below the feed should bring the
   // filtered feed into view.
   const handleStyleSelect = useCallback((s: string | null) => {
@@ -176,8 +215,8 @@ function DashboardScreenInner() {
   }, []);
 
   // Area 4: enhanced sort/range handlers that carry previous values
-  const prevSortRef  = useRef<LeaderboardSortKey>('knoxFactor');
-  const prevRangeRef = useRef<TimeRange>('week');
+  const prevSortRef  = useRef<LeaderboardSortKey>(DEFAULT_SORT);
+  const prevRangeRef = useRef<TimeRange>(DEFAULT_RANGE);
 
   const handleSetRange = useCallback((r: TimeRange) => {
     track('time_range_changed', {
@@ -319,6 +358,42 @@ function DashboardScreenInner() {
     setActiveId('');
   };
 
+  const handleLockedTap = (r: TimeRange) => {
+    track('locked_range_tapped', { range: r });
+    setLockedRangeAttempt(r);
+  };
+
+  // Mobile filter sheet: opened at the section of the select that was pressed.
+  const filters: DashboardFilters = { range, platform, sortKey };
+  const defaultFilters: DashboardFilters = {
+    range:    DEFAULT_RANGE,
+    platform: hasPlatformFilter ? 'all' : 'tiktok',
+    sortKey:  DEFAULT_SORT,
+  };
+  const [sheetSection, setSheetSection] = useState<FilterSection | null>(null);
+  const openFilterSheet = (section: FilterSection) => {
+    track('filter_sheet_opened', { section });
+    setSheetSection(section);
+  };
+  const applyFilters = (next: DashboardFilters) => {
+    const changed = (Object.keys(next) as (keyof DashboardFilters)[]).filter(k => next[k] !== filters[k]);
+    track('filter_sheet_applied', { changed: changed.join(','), changed_count: changed.length });
+    if (next.range !== range)       handleSetRange(next.range);
+    if (next.platform !== platform) handleSetPlatform(next.platform);
+    if (next.sortKey !== sortKey)   handleSetSortKey(next.sortKey);
+    setSheetSection(null);
+  };
+  const filterControlProps = {
+    filters,
+    platforms:        tenantPlatforms,
+    isRegistered:     hasFullAccess,
+    onRangeChange:    handleSetRange,
+    onPlatformChange: handleSetPlatform,
+    onSortChange:     handleSetSortKey,
+    onLockedTap:      handleLockedTap,
+    onOpenSheet:      openFilterSheet,
+  };
+
   const { politicians, totalPostsInDb, totalViewsInDb, topPost, status, isLive, error, retryAttempt, retryTotal, isInitialLoad, refresh } = useLiveData(range, platform);
   const [feedFilters, setFeedFilters] = useState<FeedFilters>({});
   // A selected leader is matched on every platform by person_id, not handle.
@@ -442,6 +517,7 @@ function DashboardScreenInner() {
 
         {/* <main> wrapper — RN Web maps role="main" to a real <main> HTML tag.
             RN's TS types don't include 'main' so we cast through unknown. */}
+        <View style={styles.scrollArea}>
         <ScrollView
           ref={scrollViewRef}
           style={styles.scrollView}
@@ -449,7 +525,8 @@ function DashboardScreenInner() {
           showsVerticalScrollIndicator={false}
           scrollEnabled
           accessibilityRole={'main' as unknown as 'menu'}
-          onScroll={handleHeroScroll}
+          onScroll={handleScroll}
+          onContentSizeChange={measureControls}
           scrollEventThrottle={32}
         >
 
@@ -509,27 +586,33 @@ function DashboardScreenInner() {
           {/* ── 3. Controls (stacked, full-width each) ── */}
           <MobileSection index={1}>
           <View
+            ref={controlsRef}
+            onLayout={measureControls}
             style={[styles.controlsOuter, { paddingHorizontal: hPad }]}
             {...(Platform.OS === 'web' ? { 'data-container_name': 'row_controls_time_sort' } as any : {})}
           >
-            {/* Time range — full width */}
-            <TimeRangePicker
-              value={range}
-              onChange={handleSetRange}
-              isRegistered={hasFullAccess}
-              onLockedTap={(r) => {
-                track('locked_range_tapped', { range: r });
-                setLockedRangeAttempt(r);
-              }}
-            />
+            {isMobile ? (
+              // Mobile: period tabs, then platform circles and a sort select
+              <FilterControls layout="mobile" {...filterControlProps} />
+            ) : (
+              <>
+                {/* Time range — full width */}
+                <TimeRangePicker
+                  value={range}
+                  onChange={handleSetRange}
+                  isRegistered={hasFullAccess}
+                  onLockedTap={handleLockedTap}
+                />
 
-            {/* Platform chips — only on tenants that read more than one platform */}
-            {hasPlatformFilter && (
-              <PlatformLogoFilter platforms={tenantPlatforms} value={platform} onChange={handleSetPlatform} />
+                {/* Platform chips — only on tenants that read more than one platform */}
+                {hasPlatformFilter && (
+                  <PlatformLogoFilter platforms={tenantPlatforms} value={platform} onChange={handleSetPlatform} />
+                )}
+
+                {/* Sort chips — full-width horizontal scroll */}
+                <LeaderboardSortChips value={sortKey} onChange={handleSetSortKey} />
+              </>
             )}
-
-            {/* Sort chips — full-width horizontal scroll */}
-            <LeaderboardSortChips value={sortKey} onChange={handleSetSortKey} />
           </View>
           </MobileSection>
 
@@ -766,6 +849,14 @@ function DashboardScreenInner() {
           </PageContainer>
 
         </ScrollView>
+
+        {/* Sticky filters — under the header once the controls above scroll
+            away: one row on desktop, compact selects below that (mobile only
+            while scrolling up). */}
+        <StickyFilterBar visible={stickyVisible} compact={!isDesktop}>
+          <FilterControls layout={isDesktop ? 'desktop' : 'compact'} {...filterControlProps} />
+        </StickyFilterBar>
+        </View>
         {/* Sticky registration CTA — visible immediately for unregistered users */}
         <StickyUnlock
           showBar={pastHero && !hasFullAccess}
@@ -792,6 +883,24 @@ function DashboardScreenInner() {
           onRefresh={refresh}
         />
       )}
+
+      <FilterSheet
+        visible={sheetSection != null}
+        section={sheetSection ?? 'period'}
+        filters={filters}
+        defaults={defaultFilters}
+        platforms={tenantPlatforms}
+        isRegistered={hasFullAccess}
+        isWaitlist={isWaitlist}
+        onWaitlist={onWaitlist}
+        onRegister={() => {
+          track('filter_sheet_register_tapped', { waitlist: isWaitlist });
+          setSheetSection(null);
+          openUnlock();
+        }}
+        onApply={applyFilters}
+        onClose={() => setSheetSection(null)}
+      />
 
       {/* Locked time-range interstitial — unregistered users see this when
           they tap Last 30 days / This year / All data. */}
@@ -890,6 +999,10 @@ const styles = StyleSheet.create({
     backgroundColor: neutral.felt,
   },
   safe: {
+    flex: 1,
+  },
+  // Holds the scroll view and the sticky filter bar laid over its top edge.
+  scrollArea: {
     flex: 1,
   },
   scrollView: {
