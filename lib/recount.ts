@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
+import { router } from 'expo-router';
 
 /**
  * Knox Recount 2026
@@ -45,51 +46,49 @@ export function recountNameFor(l: Lookup | null, p: { personId?: string; slug?: 
   return (p.personId && l[p.personId]) || (p.slug && l[p.slug]) || undefined;
 }
 
-// ── Player state ──────────────────────────────────────────────────────────────
+// ── Opening a Recount ─────────────────────────────────────────────────────────
+//
+// There is ONE Recount page per MP: /recount/<name> (app/recount/[name].tsx,
+// which shows the static Recount in public/recount/). A QR code opens it on its
+// own. The home page's stories row opens the same page with ?from=site and
+// leaves the row's order in sessionStorage, so the page shows previous / next /
+// close only for people who came from the site.
 
-/** One Recount in the player's queue: its name in /recount/<name> and the MP's name. */
-export interface RecountItem { key: string; label: string }
+/** Knox brand gradient, as on the Recount pages. */
+export const KNOX_GRADIENT = ['#FF9363', '#F67374', '#E83C91', '#933A89', '#553984'] as const;
 
-interface PlayerState { queue: RecountItem[]; index: number }
-
-let player: PlayerState | null = null;
-const subscribers = new Set<() => void>();
-const notify = () => subscribers.forEach(f => f());
-
+const QUEUE_KEY = 'tki_recount_queue';
 const WATCHED_KEY = 'tki_recount_watched';
+
+const subscribers = new Set<() => void>();
+const subscribe = (cb: () => void) => { subscribers.add(cb); return () => { subscribers.delete(cb); }; };
+
 let watched: Set<string> = new Set();
 try { if (typeof localStorage !== 'undefined') watched = new Set(JSON.parse(localStorage.getItem(WATCHED_KEY) || '[]')); } catch { /* private mode */ }
-function markWatched(key: string) {
+
+export function markWatched(key: string) {
   if (watched.has(key)) return;
   watched = new Set(watched).add(key);
   try { localStorage.setItem(WATCHED_KEY, JSON.stringify([...watched])); } catch { /* private mode */ }
+  subscribers.forEach(f => f());
 }
 
-/** Open one Recount, or a queue of them (stories) starting at `index`. */
-export function openRecount(name: string | RecountItem[], index = 0) {
-  const queue = typeof name === 'string' ? [{ key: name, label: '' }] : name;
-  if (!queue.length) return;
-  player = { queue, index: Math.max(0, Math.min(queue.length - 1, index)) };
-  markWatched(queue[player.index].key);
-  notify();
-}
-export function stepRecount(dir: 1 | -1) {
-  if (!player) return;
-  const i = player.index + dir;
-  if (i < 0 || i >= player.queue.length) { if (dir > 0) closeRecount(); return; }
-  player = { ...player, index: i };
-  markWatched(player.queue[i].key);
-  notify();
-}
-export function closeRecount() { player = null; notify(); }
-
-const subscribe = (cb: () => void) => { subscribers.add(cb); return () => { subscribers.delete(cb); }; };
-
-/** The player's queue and position, or null when closed. */
-export function useRecountPlayer(): PlayerState | null {
-  return useSyncExternalStore(subscribe, () => player, () => null);
-}
 /** Recounts this browser has opened (stories turn grey once watched). */
 export function useRecountWatched(): Set<string> {
   return useSyncExternalStore(subscribe, () => watched, () => watched);
+}
+
+export const recountHref = (key: string, fromSite = false) =>
+  `/recount/${encodeURIComponent(key)}${fromSite ? '?from=site' : ''}`;
+
+/** From the stories row: remember the row's order, then go to that MP's Recount page. */
+export function openRecount(keys: string[], index: number) {
+  try { sessionStorage.setItem(QUEUE_KEY, JSON.stringify(keys)); } catch { /* private mode */ }
+  markWatched(keys[index]);
+  router.push(recountHref(keys[index], true) as any);
+}
+
+/** The stories row's order, if the visitor came from the site in this tab. */
+export function readRecountQueue(): string[] {
+  try { return JSON.parse(sessionStorage.getItem(QUEUE_KEY) || '[]'); } catch { return []; }
 }

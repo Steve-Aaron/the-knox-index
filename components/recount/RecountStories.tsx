@@ -4,8 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import type { Politician } from '@/data/types';
 import { colourFor } from '@/theme/colors';
 import { font, weight } from '@/theme/typography';
-import { openRecount, recountNameFor, useRecountLookup, useRecountWatched, type RecountItem } from '@/lib/recount';
-import { KNOX_GRADIENT } from './RecountRing';
+import { KNOX_GRADIENT, openRecount, recountNameFor, useRecountLookup, useRecountWatched } from '@/lib/recount';
 
 interface Props {
   /** The leaderboard, already in rank order (#1 first). */
@@ -49,7 +48,7 @@ export function RecountStories({ ranked, all, enabled }: Props) {
 
   if (!enabled || Platform.OS !== 'web' || stories.length === 0) return null;
 
-  const queue: RecountItem[] = stories.map(s => ({ key: s.key, label: s.p.name }));
+  const queue = stories.map(s => s.key);
   const scrollBy = (dx: number) => list.current?.scrollTo({ x: Math.max(0, offset.current + dx), animated: true });
 
   return (

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Platform, Pressable, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MotiView } from 'moti';
 import { CardAvatar } from '@/components/card/CardAvatar';
@@ -18,9 +18,6 @@ import { breakpoints } from '@/theme/breakpoints';
 import { fmtLabel } from '@/lib/format';
 import type { Politician, AccountType } from '@/data/types';
 import { fmtCount } from '@/lib/format';
-import { useAuth } from '@/hooks/useAuth';
-import { useRecountLookup, recountNameFor, openRecount } from '@/lib/recount';
-import { RecountRing, KNOX_GRADIENT } from '@/components/recount/RecountRing';
 
 /**
  * AccountHero
@@ -102,10 +99,6 @@ export function AccountHero({ politician, overallRank, totalCount, rangeLabel }:
   const { width } = useWindowDimensions();
   const isDesktop = width >= breakpoints.desktop;
   const colour    = colourFor(politician.groupKey);
-  // Recount 2026: logged-in users can watch this politician's Recount from the header
-  const { isRegistered } = useAuth();
-  const recountLookup = useRecountLookup(isRegistered);
-  const recountName = isRegistered ? recountNameFor(recountLookup, politician) : undefined;
   const delta     = fmtDelta(politician.totals.followerChange);
 
   const recentPosts = politician.recentPosts ?? [];
@@ -155,27 +148,12 @@ export function AccountHero({ politician, overallRank, totalCount, rangeLabel }:
 
           {/* Identity row */}
           <View style={styles.identity}>
-            {recountName ? (
-              <RecountRing
-                size={84}
-                label={`Watch ${politician.name}'s Recount 2026`}
-                onPress={() => openRecount(recountName)}
-              >
-                <CardAvatar
-                  groupKey={politician.groupKey}
-                  initials={politician.avatarInitials}
-                  avatarUrl={politician.avatarUrl}
-                  size={84}
-                />
-              </RecountRing>
-            ) : (
-              <CardAvatar
-                groupKey={politician.groupKey}
-                initials={politician.avatarInitials}
-                avatarUrl={politician.avatarUrl}
-                size={84}
-              />
-            )}
+            <CardAvatar
+              groupKey={politician.groupKey}
+              initials={politician.avatarInitials}
+              avatarUrl={politician.avatarUrl}
+              size={84}
+            />
             <View style={styles.idText}>
               <Text style={styles.name}>{politician.name}</Text>
               <Text style={styles.partyLine}>
@@ -189,21 +167,6 @@ export function AccountHero({ politician, overallRank, totalCount, rangeLabel }:
                   accentColour={colour.base}
                 />
               </View>
-              {recountName && (
-                <Pressable
-                  onPress={() => openRecount(recountName)}
-                  accessibilityRole="button"
-                  style={({ hovered }: any) => [styles.recountBtn, hovered ? { opacity: 0.88 } : null]}
-                >
-                  <LinearGradient
-                    colors={KNOX_GRADIENT as unknown as [string, string, ...string[]]}
-                    start={{ x: 0, y: 0.5 }}
-                    end={{ x: 1, y: 0.5 }}
-                    style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
-                  />
-                  <Text style={styles.recountBtnText}>▶  Watch {politician.name.split(' ')[0]}'s Recount 2026</Text>
-                </Pressable>
-              )}
             </View>
           </View>
 
@@ -351,8 +314,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   handleRow: { flexDirection: 'row', marginTop: 4 },
-  recountBtn: { alignSelf: 'flex-start', marginTop: 10, paddingVertical: 7, paddingHorizontal: 14, borderRadius: 999, overflow: 'hidden' },
-  recountBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700', letterSpacing: 0.2 },
 
   chipRow: {
     flexDirection: 'row',
