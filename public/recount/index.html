@@ -1246,7 +1246,8 @@ function summary(m){
 const NOQUOTE=new Set(["alicia-kearns", "andy-mcdonald-for-middlesbrough-thornaby-east", "aphra-brandreth", "bayo-alaba", "bob-blackman", "brian-leishman", "brian-mathew", "bridget-phillipson", "calum-miller", "calvin-bailey", "carla-denyer", "chris-webb", "christian-wakeford", "colum-eastwood", "connor-naismith", "dan-carden", "david-baines", "dawn-butler", "diane-abbott", "ed-miliband", "edward-leigh", "ellie-chowns", "ellie-reeves", "esther-mcvey", "fabian-hamilton", "feryal-clark", "geoffrey-cox", "gideon-amos", "hamish-falconer", "hilary-benn", "imran-hussain", "iqbal-mohamed", "jack-rankin-", "james-asser", "james-cartlidge-", "jas-athwal", "jess-asato", "john-mcdonnell", "joy-morrissey", "karin-smyth", "kieran-mullan-", "linsey-farnsworth", "marie-rimmer", "mark-hendrick", "mary-glindon", "matt-turmaine", "melanie-ward", "patrick-hurley", "peter-bedford", "richard-burgon", "rishi-sunak", "sammy-wilson", "sarah-coombes", "sarah-hall", "sarah-jones", "sean-woodcock", "seema-malhotra", "stephen-timms", "tahir-ali", "the-mark-pritchard", "tonia-antoniazzi", "tracy-gilbert", "tris-osborne", "wes-streeting", "yasmin-qureshi", "zarah-sultana", "zubir-ahmed"]);
 function build(m){
   const out=[welcome(m),views(m)];
-  out.push(binface()); // Re-count video is slide 3, after The Ayes Have It (Rowen, 2 Dec)
+  // Re-count video is slide 3, after The Ayes Have It (Rowen, 2 Dec); left out for Reform UK MPs (Rowen, 4 Dec)
+  if(m.partyKey!=='reform')out.push(binface());
   // Momentum removed in v4
   out.push(best(m));
   // Content DNA only when at least one topic reaches 1% of views (2 Dec)
