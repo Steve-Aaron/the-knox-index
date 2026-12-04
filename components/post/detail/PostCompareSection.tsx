@@ -7,38 +7,44 @@ import { glass, neutral } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { type } from '@/theme/typography';
 import type { PostBenchmarks } from '@/data/types';
+import type { BenchmarkScope } from '@/data/usePostBenchmarks';
 
 /**
  * PostCompareSection
  * -------------------
- * 'HOW THIS POST COMPARES' — two box-and-whisker plots placing the post's
- * views and engagement rate against every post we track. Side by side, or
- * stacked on narrow screens.
+ * 'HOW THIS POST COMPARES', two box-and-whisker plots placing the post's
+ * views and engagement rate against the author's own posts, or every post we
+ * track when `scope` is 'dataset'. Side by side, or stacked on narrow screens.
  *
- * One job: show where one post sits in the dataset.
+ * One job: show where one post sits among the posts it is compared with.
  */
 interface Props {
   views:          number;
   /** Percentage. */
   engagementRate: number;
   benchmarks:     PostBenchmarks;
+  /** Whose posts `benchmarks` describe. */
+  scope:          BenchmarkScope;
+  authorName:     string;
   colour:         string;
   stacked?:       boolean;
 }
 
-export function PostCompareSection({ views, engagementRate, benchmarks, colour, stacked = false }: Props) {
+export function PostCompareSection({ views, engagementRate, benchmarks, scope, authorName, colour, stacked = false }: Props) {
+  const own = scope === 'person';
+  const against = own ? `${authorName}'s other posts` : 'every other post we track';
   return (
     <View style={styles.section}>
       <View style={styles.header}>
         <Text style={styles.kicker}>HOW THIS POST COMPARES</Text>
         <InfoTip
-          text="These charts show where this post sits against all other posts we track. The coloured box covers the middle 50% of posts. The vertical line is the median. The dot is this post. Hover each part to learn more."
+          text={`These charts show where this post sits against ${against}. The coloured box covers the middle 50% of those posts. The vertical line is the median. The dot is this post. Hover each part to learn more.`}
           width={280}
         />
       </View>
       <View style={[styles.row, stacked && styles.rowStacked]}>
         <BoxWhisker
-          label="Views vs dataset"
+          label={own ? 'Views vs their posts' : 'Views vs dataset'}
           value={views}
           benchmark={benchmarks.views}
           colour={colour}
@@ -47,7 +53,7 @@ export function PostCompareSection({ views, engagementRate, benchmarks, colour, 
         />
         <View style={[styles.divider, stacked && styles.dividerStacked]} />
         <BoxWhisker
-          label="Engagement rate"
+          label={own ? 'Engagement vs their posts' : 'Engagement rate'}
           value={engagementRate}
           benchmark={benchmarks.engagement}
           colour={colour}

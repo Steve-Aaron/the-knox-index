@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { RecountPlayer } from '@/components/recount/RecountPlayer';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
@@ -49,6 +50,8 @@ export default function RootLayout() {
             animation: 'fade',
           }}
         />
+        {/* Recount 2026 full-screen player, opened from account pages and the leaderboard */}
+        <RecountPlayer />
       </View>
     </GestureHandlerRootView>
   );

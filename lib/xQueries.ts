@@ -23,6 +23,7 @@
  */
 
 import { prevRangeDateFilter, rangeDateFilter, type Range } from '@/lib/bqQueries';
+import { benchmarkColumns } from '@/lib/benchmarkSql';
 
 const PROJECT = process.env.BIGQUERY_PROJECT_ID ?? 'project-ariadne';
 const X   = (t: string) => `\`${PROJECT}.twitter.${t}\``;
@@ -67,6 +68,9 @@ function xBaseCtes(dashboardId: number): string {
 
 const ENG = (p: string) =>
   `COALESCE(${p}.likes, 0) + COALESCE(${p}.replies, 0) + COALESCE(${p}.retweets, 0) + COALESCE(${p}.quotes, 0) + COALESCE(${p}.bookmarks, 0)`;
+
+/** Engagement rate (%) of an X post in `own`. */
+const X_ENG_PCT = `SAFE_DIVIDE(CAST(${ENG('own')} AS FLOAT64), views) * 100`;
 
 // ── Accounts ─────────────────────────────────────────────────────────────────
 
@@ -412,24 +416,25 @@ export function buildXRisingTopicsSQL(dashboardId: number, range: Range): string
  * the TikTok BENCHMARKS_SQL so the same mapper reads both.
  */
 export function buildXBenchmarksSQL(dashboardId: number): string {
-  const ENG_PCT = `SAFE_DIVIDE(CAST(${ENG('own')} AS FLOAT64), views) * 100`;
   return `
   WITH ${xBaseCtes(dashboardId)}
-  SELECT
-    APPROX_QUANTILES(views, 4)[OFFSET(0)] AS views_min,
-    APPROX_QUANTILES(views, 4)[OFFSET(1)] AS views_p25,
-    APPROX_QUANTILES(views, 4)[OFFSET(2)] AS views_median,
-    AVG(views)                            AS views_mean,
-    APPROX_QUANTILES(views, 4)[OFFSET(3)] AS views_p75,
-    APPROX_QUANTILES(views, 4)[OFFSET(4)] AS views_max,
-    APPROX_QUANTILES(${ENG_PCT}, 4)[OFFSET(0)] AS eng_min,
-    APPROX_QUANTILES(${ENG_PCT}, 4)[OFFSET(1)] AS eng_p25,
-    APPROX_QUANTILES(${ENG_PCT}, 4)[OFFSET(2)] AS eng_median,
-    AVG(${ENG_PCT})                            AS eng_mean,
-    APPROX_QUANTILES(${ENG_PCT}, 4)[OFFSET(3)] AS eng_p75,
-    APPROX_QUANTILES(${ENG_PCT}, 4)[OFFSET(4)] AS eng_max
+  SELECT ${benchmarkColumns(X_ENG_PCT)}
   FROM own
   WHERE views > 0
+`;
+}
+
+/**
+ * The same distribution over one person's X posts: whoever wrote @postId.
+ * Person-level, so every handle linked to them counts. Needs @postId.
+ */
+export function buildXPersonBenchmarksSQL(dashboardId: number): string {
+  return `
+  WITH ${xBaseCtes(dashboardId)},
+  author AS (SELECT person_id FROM own WHERE CAST(postId AS STRING) = @postId LIMIT 1)
+  SELECT ${benchmarkColumns(X_ENG_PCT)}
+  FROM own
+  WHERE views > 0 AND person_id = (SELECT person_id FROM author)
 `;
 }
 
