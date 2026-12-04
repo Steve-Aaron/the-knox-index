@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { colourFor, glass } from '@/theme/colors';
 import type { PostBenchmarks } from '@/data/types';
+import { usePostBenchmarks } from '@/data/usePostBenchmarks';
 import { postEngagementRate } from '@/lib/postMetrics';
 import { PostAiSummary } from './PostAiSummary';
 import { PostCompareSection } from './PostCompareSection';
@@ -28,6 +29,8 @@ interface Props {
   post:        PostDetailData;
   /** Party / region label shown next to the author. */
   groupLabel:  string;
+  /** The platform's dataset benchmarks; shown until the author's own arrive,
+   *  and kept when the author has too few posts of their own. */
   benchmarks?: PostBenchmarks;
   /** Stacked layout for narrow screens. */
   compact?:    boolean;
@@ -56,6 +59,7 @@ export function PostDetail({
   onTopicPress,
 }: Props) {
   const colour = colourFor(post.groupKey);
+  const compare = usePostBenchmarks(post.postId, post.platform ?? 'tiktok', benchmarks);
 
   return (
     <>
@@ -107,11 +111,13 @@ export function PostDetail({
         <View style={styles.divider} />
 
         {/* 3. BOX-AND-WHISKER DISTRIBUTIONS — side by side to save vertical space */}
-        {benchmarks ? (
+        {compare.benchmarks ? (
           <PostCompareSection
             views={post.views}
             engagementRate={postEngagementRate(post)}
-            benchmarks={benchmarks}
+            benchmarks={compare.benchmarks}
+            scope={compare.scope}
+            authorName={post.politicianName}
             colour={colour.glow}
             stacked={compact}
           />

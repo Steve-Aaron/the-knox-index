@@ -18,6 +18,11 @@ import { fmtCount } from '@/lib/format';
  *                       ╌ mean (dashed)
  *                              ● this post
  *
+ * Whiskers follow the standard (Tukey) rule, p25 − 1.5×IQR and p75 + 1.5×IQR,
+ * kept inside the real min and max. One fluke post (a 16-view TikTok at 312%
+ * engagement) therefore never stretches the axis. A post beyond a whisker sits
+ * a little past its tick, so it reads as an outlier.
+ *
  * Interactivity (web):
  *   hover each element → tooltip below explains what it means.
  *   Dot animates from median position to actual value on mount.
@@ -53,6 +58,33 @@ const PAD       = DOT_R + 4;
 /** Apply log₁₀ transformation, guarding against ≤0 values. */
 function toLog(v: number): number { return Math.log10(Math.max(v, 1)); }
 
+/** Tukey whisker ends, worked out in the plot's own scale (log for views). */
+function whiskerEnds(b: MetricBenchmark, useLog: boolean): { lo: number; hi: number } {
+  const to   = (v: number) => (useLog ? toLog(v) : v);
+  const from = (v: number) => (useLog ? 10 ** v : v);
+  const iqr  = to(b.p75) - to(b.p25);
+  return {
+    lo: Math.max(b.min, from(to(b.p25) - 1.5 * iqr)),
+    hi: Math.min(b.max, from(to(b.p75) + 1.5 * iqr)),
+  };
+}
+
+/** Share of the whisker span kept past a tick for a post beyond it. */
+const OUTLIER_ROOM = 0.12;
+
+/** Axis domain: whisker to whisker, plus room for a post outside them. */
+function axisDomain(value: number, b: MetricBenchmark, useLog: boolean) {
+  const { lo, hi } = whiskerEnds(b, useLog);
+  const shift = (v: number, dir: 1 | -1) => useLog
+    ? 10 ** (toLog(v) + dir * OUTLIER_ROOM * (toLog(hi) - toLog(lo)))
+    : v + dir * OUTLIER_ROOM * (hi - lo);
+  return {
+    lo, hi,
+    min: value < lo ? shift(lo, -1) : lo,
+    max: value > hi ? shift(hi, 1)  : hi,
+  };
+}
+
 function scale(value: number, min: number, max: number, width: number, useLog = false): number {
   const sv   = useLog ? toLog(value) : value;
   const smin = useLog ? toLog(min)   : min;
@@ -70,11 +102,11 @@ function zone(value: number, p25: number, median: number, p75: number) {
 
 const PART_TIPS: Record<NonNullable<HoveredPart>, (b: MetricBenchmark, fmt: (n: number) => string) => string> = {
   dot:    (b, f) => `This post's value`,
-  box:    (b, f) => `Middle 50% (IQR): ${f(b.p25)} → ${f(b.p75)}`,
-  median: (b, f) => `Median: ${f(b.median)} — half of all posts fall on each side`,
-  mean:   (b, f) => `Mean average: ${f(b.mean)}`,
-  left:   (b, f) => `Bottom 25%: all posts with less than ${f(b.p25)}`,
-  right:  (b, f) => `Top 25%: all posts with more than ${f(b.p75)}`,
+  box:    (b, f) => `The middle 50% of posts sit between ${f(b.p25)} and ${f(b.p75)}`,
+  median: (b, f) => `Median ${f(b.median)}, with half the posts on each side`,
+  mean:   (b, f) => `Mean average ${f(b.mean)}`,
+  left:   (b, f) => `The bottom 25% of posts are below ${f(b.p25)}`,
+  right:  (b, f) => `The top 25% of posts are above ${f(b.p75)}`,
 };
 
 /** Compact counts come from the one implementation in lib/format.ts. */
@@ -95,7 +127,8 @@ export function BoxWhisker({ label, value, benchmark, colour, format, scaleType 
   const [hovered, setHovered]   = useState<HoveredPart>(null);
   const [dotHovered, setDotHovered] = useState(false);
 
-  const { min, p25, median, mean, p75, max } = benchmark;
+  const { p25, median, mean, p75 } = benchmark;
+  const { lo: whiskerLo, hi: whiskerHi, min, max } = axisDomain(value, benchmark, useLog);
 
   // Animated dot — springs from median to actual value on first layout
   const dotX = useSharedValue(0);
@@ -112,8 +145,8 @@ export function BoxWhisker({ label, value, benchmark, colour, format, scaleType 
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
 
   const p    = (v: number) => scale(v, min, max, width, useLog);
-  const minX = PAD;
-  const maxX = width > 0 ? width - PAD : 0;
+  const minX = width > 0 ? p(whiskerLo) : 0;
+  const maxX = width > 0 ? p(whiskerHi) : 0;
   const p25X = width > 0 ? p(p25) : 0;
   const medX = width > 0 ? p(median) : 0;
   const avgX = width > 0 ? p(mean) : 0;
@@ -235,7 +268,7 @@ export function BoxWhisker({ label, value, benchmark, colour, format, scaleType 
           {/* Dot label "THIS POST" above dot */}
           {dotHovered && (
             <SvgText
-              x={scale(value, min, max, width)}
+              x={p(value)}
               y={Y_BOX_TOP - 4}
               fontSize={8}
               fill={colour}
