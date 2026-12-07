@@ -86,6 +86,8 @@ p{margin:0}
 .wipeov svg path{fill:currentColor}
 .wipeov i{display:block;height:1072px;margin-top:-1px;background:currentColor}
 .wipeov.done{transition:opacity .25s;opacity:0}
+/* phones widen the stage to the screen's shape (see fit); the wipe stretches with it, like the background layers, so no strip of the old slide shows (Steve, 7 Dec) */
+.stage.wide .wipeov,.stage.wide .wipeov svg{width:100%}
 @keyframes wipeUp{from{transform:translateY(859px)}to{transform:translateY(-262px)}}
 .wipeov.settle{animation-name:wipeSettle}
 /* downward version: a block above with the peak at the bottom */
