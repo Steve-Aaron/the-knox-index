@@ -13,10 +13,11 @@
  *
  * Media paths in the JSON are relative ('media/…'); the page resolves them
  * against its data address. Leaderboard faces are written into each board, so
- * faces.json is no longer needed. Files are content-named, so the whole
- * version folder can be cached for a year.
+ * faces.json is no longer needed. Media files are named by their content, so
+ * they can be cached for a year; the JSON is overwritten on each refresh and
+ * cached for 5 minutes (see scripts/recount-publish.sh, which runs this).
  *
- *   node scripts/recount-split.mjs [version]     (default v1)
+ *   node scripts/recount-split.mjs [folder]     (default v1)
  */
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
