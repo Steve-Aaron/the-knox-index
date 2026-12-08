@@ -19,9 +19,7 @@ import { RankBoard } from '@/components/dashboard/RankBoard';
 import { rangeLabel } from '@/components/dashboard/TimeRangePicker';
 import { DevLabel } from '@/components/primitives/DevLabel';
 import { PageContainer } from '@/components/primitives/PageContainer';
-import { StickyUnlock } from '@/components/auth/StickyUnlock';
-import { LockedRangeInterstitial } from '@/components/auth/LockedRangeInterstitial';
-import { useAuth } from '@/hooks/useAuth';
+import { NoAccessScreen } from '@/components/status/NoAccessScreen';
 import { useFullAccess } from '@/hooks/useFullAccess';
 import { useTenant } from '@/hooks/useTenant';
 import { track } from '@/lib/analytics';
@@ -36,7 +34,14 @@ interface Props {
   group: string | undefined;
 }
 
+/** Affiliation pages are for the full view only: guests get 'No access'. */
 export function AffiliationScreen({ group }: Props) {
+  const fullAccess = useFullAccess();
+  if (fullAccess.allowed) return <AffiliationView group={group} />;
+  return fullAccess.loading ? <Message title="Loading…" /> : <NoAccessScreen subject={group ?? ''} />;
+}
+
+function AffiliationView({ group }: Props) {
   const [range, setRange] = useState<TimeRange>('week');
   const [platform, setPlatform] = useState<AccountPlatform>('all');
   const [sortKey, setSortKey] = useState<LeaderboardSortKey>('knoxFactor');
@@ -44,12 +49,6 @@ export function AffiliationScreen({ group }: Props) {
   const { isDesktop, isTablet, isMobile, widgetHeight } = useAccountLayout(ACCOUNT_LAYOUT.groupWidgetHeight);
 
   const tenant = useTenant();
-  const fullAccess = useFullAccess();
-  const hasFullAccess = fullAccess.allowed;
-  const { isRegistered, email } = useAuth();
-  // Guests: a locked range opens the same interstitial and sign-up modal as on the account page
-  const [lockedRange, setLockedRange] = useState<TimeRange | null>(null);
-  const [unlockSignal, setUnlockSignal] = useState(0);
 
   const members = data?.members;
   const membersById = useMemo(() => new Map((members ?? []).map(m => [m.id, m])), [members]);
@@ -92,7 +91,7 @@ export function AffiliationScreen({ group }: Props) {
         timeRangeLabel={rangeLabel(range)}
         onSelect={openMember}
         panelHeight={isMobile ? undefined : ACCOUNT_LAYOUT.groupWidgetHeight}
-        isRegistered={hasFullAccess}
+        isRegistered
         isLifetime={range === 'lifetime'}
         engReference={engReference}
         showSearch={false}
@@ -111,7 +110,6 @@ export function AffiliationScreen({ group }: Props) {
   );
 
   return (
-    <>
     <ScrollView
       showsVerticalScrollIndicator={false}
       contentContainerStyle={[styles.scroll, isMobile && styles.scrollMobile]}
@@ -147,11 +145,8 @@ export function AffiliationScreen({ group }: Props) {
               followerGrowth={period.followerGrowth}
               compact={isMobile}
               updating={loading}
-              fullAccess={hasFullAccess}
-              onLockedTap={r => {
-                track('locked_range_tapped', { range: r, page: 'affiliation' });
-                setLockedRange(r);
-              }}
+              fullAccess
+              onLockedTap={() => {}}
               controls={<LeaderboardSortChips value={sortKey} onChange={handleSort} />}
             />
 
@@ -191,23 +186,6 @@ export function AffiliationScreen({ group }: Props) {
         </View>
       </PageContainer>
     </ScrollView>
-
-    {/* No bar here: only the modals, opened from a locked range */}
-    <StickyUnlock
-      showBar={false}
-      isRegistered={isRegistered}
-      email={email}
-      waitlist={fullAccess.waitlist}
-      openSignal={unlockSignal}
-    />
-    <LockedRangeInterstitial
-      range={lockedRange}
-      onClose={() => setLockedRange(null)}
-      onUnlock={() => setUnlockSignal(n => n + 1)}
-      isWaitlist={fullAccess.waitlist != null}
-      onWaitlist={fullAccess.onWaitlist}
-    />
-    </>
   );
 }
 
