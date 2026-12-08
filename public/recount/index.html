@@ -39,14 +39,25 @@ p{margin:0}
 @media (max-width:600px){.app{height:100vh;height:100dvh;padding:0;gap:0}.fit{align-items:stretch}.phone{border-radius:0}}
 .stage.wide .card{left:var(--off);right:auto;width:396px;overflow:visible}
 .stage.wide{overflow:hidden}
-.stage.wide .chrome{translate:var(--off) 0}
+.stage.wide .chrome{translate:none}
 .stage.wide .card .layer{left:calc(-1*var(--off))!important;width:calc(396px + 2*var(--off))!important}
 .stage.wide .card .cshape{left:calc(-1*var(--off));width:calc(396px + 2*var(--off))}
+/* phones (wide stage): everything that runs edge to edge in the 396px design runs edge to edge on the phone too */
+.stage.wide .card:not(.binface)::after{left:calc(-1*var(--off));right:calc(-1*var(--off))}
+/* the card's own colour under the side strips too, so the grain blends the same edge to edge */
+.stage.wide .card::before{content:"";position:absolute;top:0;bottom:0;left:calc(-1*var(--off));right:calc(-1*var(--off));background:inherit;z-index:-1;pointer-events:none}
+.stage.wide .card .snow,.stage.wide .card .floaters,.stage.wide .card .vrows{left:calc(-1*var(--off));right:calc(-1*var(--off))}
+.stage.wide .card .vrow{width:calc(396px + 2*var(--off))}
+.stage.wide .card .varrow,.stage.wide .card .marrow{left:calc(-1*var(--off))!important;width:calc(396px + 2*var(--off))!important}
+.stage.wide .card .varrow>.shape{width:100%!important}
+.stage.wide .wipeov,.stage.wide .wipeov svg{width:100%}
+.stage.wide .card .gstars,.stage.wide .card .mstars,.stage.wide .card .confetti,.stage.wide .card .mtrain{overflow:visible}
+.stage.wide #pause{left:calc(292px + 2*var(--off))}.stage.wide #share{left:calc(338px + 2*var(--off))}.stage.wide #watchLbl{left:calc(170px + 2*var(--off))}
 .stage.wide .card .vchevs,.stage.wide .card .dchevs{left:calc(-1*var(--off));right:calc(-1*var(--off))}
 .stage.wide .card .vchev{width:auto;left:0;right:0;clip-path:polygon(0 0,100% 0,100% 567px,calc(var(--off) + 203px) 727px,0 479px)}
 .stage.wide .card .dchev{width:auto;left:0;right:0;clip-path:polygon(0 275px,calc(var(--off) + 192px) 96px,100% 359px,100% 100%,0 100%)}
 /* final card when views is the big number: spread the rows so there is no empty band above the logo */
-.smv .smrank{top:228px}.smv .smcap{top:318px}.smv>.rule{top:358px!important}.smv .smstat2{top:392px}.smv .smwm{top:490px}.smcard.smv{height:540px}
+.smv .smrank{top:228px}.smv .smcap{top:318px}.smv>.rule{top:358px!important}.smv .smstat2{top:392px}.smcard.smv .smwm{top:490px}.smcard.smv{height:540px}
 
 /* chrome, positioned exactly as in the Figma frames */
 .chrome{position:absolute;inset:0;z-index:20;pointer-events:none}
@@ -1274,12 +1285,20 @@ function fit(){
     if(wv>W+140){wv=W+140;left=(r.width-wv*s)/2}
     phone.style.width=r.width+'px';phone.style.height=r.height+'px';
     stage.classList.add('wide');stage.style.width=wv+'px';stage.style.setProperty('--off',((wv-W)/2)+'px');
-    stage.style.top=top+'px';stage.style.left=left+'px';stage.style.transform=`scale(${s})`;paintEdges();return}
-  stage.classList.remove('wide');stage.style.width='';stage.style.top='';stage.style.left='';
+    stage.style.top=top+'px';stage.style.left=left+'px';stage.style.transform=`scale(${s})`;paintEdges();layBars();return}
+  const wasWide=stage.classList.contains('wide');stage.classList.remove('wide');stage.style.width='';stage.style.top='';stage.style.left='';if(wasWide)layBars();
   const s=Math.min(r.width/W,r.height/H);
   phone.style.width=W*s+'px';phone.style.height=H*s+'px';stage.style.transform=`scale(${s})`;
 }
 // the strip outside the 396px screen takes the current slide's background colour
+// progress bars across the top controls' width: the 396px design, or the whole phone screen on phones
+function layBars(){
+  const segs=[...barsEl.children],hits=[...document.getElementById('barhits').children],n=segs.length;if(!n)return;
+  const wide=stage.classList.contains('wide'),Wc=wide?(parseFloat(stage.style.width)||W):W;
+  const GAP=5,SW=(Wc-40-GAP*(n-1))/n;
+  segs.forEach((e,i)=>{e.style.left=(20+i*(SW+GAP)).toFixed(2)+'px';e.style.width=SW.toFixed(2)+'px'});
+  hits.forEach((e,i)=>{e.style.left=(20+i*(SW+GAP)-2).toFixed(2)+'px';e.style.width=(SW+4).toFixed(2)+'px'});
+}
 function paintEdges(){if(!stage.classList.contains('wide'))return;const c=cards[idx];const bg=c?getComputedStyle(c).backgroundColor:'';stage.style.background=bg;phone.style.background=bg}
 MOBILE.addEventListener?.('change',fit);
 addEventListener('resize',fit);
@@ -1300,10 +1319,10 @@ function load(slug){
   cardsEl.innerHTML=build(cur);cards=[...cardsEl.children];
   if(typeof primed!=='undefined')primed=false;
   // progress bars share the full width between the 20px margins, however many screens there are
-  const GAP=5,SW=(W-40-GAP*(cards.length-1))/cards.length;
-  barsEl.innerHTML=cards.map((_,i)=>`<i class="seg" style="left:${(20+i*(SW+GAP)).toFixed(2)}px;width:${SW.toFixed(2)}px"><b></b></i>`).join('');
+  barsEl.innerHTML=cards.map(()=>`<i class="seg"><b></b></i>`).join('');
   // each bar is a target: tap it to jump to that screen
-  document.getElementById('barhits').innerHTML=cards.map((_,i)=>`<button class="barhit" style="left:${(20+i*(SW+GAP)-2).toFixed(2)}px;width:${(SW+4).toFixed(2)}px" data-i="${i}" aria-label="Go to screen ${i+1}"></button>`).join('');
+  document.getElementById('barhits').innerHTML=cards.map((_,i)=>`<button class="barhit" data-i="${i}" aria-label="Go to screen ${i+1}"></button>`).join('');
+  layBars();
   pick.value=cur.slug;
   fitText();
   if(trans){clearTimeout(trans.t);trans.el.remove();trans=null}
@@ -1682,7 +1701,7 @@ async function snapshot(){
     stage.classList.add('snap');
     const restore=[],undo=[];c._restore=restore;c._undo=undo;
     // the phone full-screen layout steps aside while the story image is made, which has its own 9:16 frame
-    if(stage.classList.contains('wide')){stage.classList.remove('wide');undo.push(()=>stage.classList.add('wide'))}
+    if(stage.classList.contains('wide')){stage.classList.remove('wide');layBars();undo.push(()=>{stage.classList.add('wide');layBars()})}
     const set=(el,css)=>{if(!el)return;restore.push([el,el.getAttribute('style')]);el.style.cssText+=';'+css};
     // story-shaped frame: widen the stage to 9:16 and centre the screen in it, letting the background shapes run out to the edges
     const W2=Math.round(H*1080/1920),off=(W2-W)/2;
