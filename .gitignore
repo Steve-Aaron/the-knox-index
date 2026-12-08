@@ -50,3 +50,6 @@ ios/
 android/
 .vercel
 .claude/worktrees/
+
+# Recount data built for Cloud Storage (scripts/recount-split.mjs), never committed
+recount-build/

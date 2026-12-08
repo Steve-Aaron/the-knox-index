@@ -652,6 +652,9 @@ p{margin:0}
 
 .binface .vmname div{opacity:0;border:2px solid var(--offwhite)}
 .binface .vmname div+div{margin-top:-2px}
+/* 'A message from Re-Count Binface' stays up for 1s once it has landed (3s into the slide), then clears off the video (Steve, 4 Dec) */
+.card.on.binface .mslap{animation:vslap .45s cubic-bezier(.5,0,.75,0) var(--d) both,binfaceOut .35s ease 3s forwards}
+@keyframes binfaceOut{to{opacity:0;visibility:hidden}}
 .arch .archname{top:222px;width:auto;font-size:56px;line-height:58px;white-space:nowrap}
 .arch .archblurb{top:292px}
 /* summary: the share card holds only the info; the buttons sit underneath it */
@@ -913,7 +916,7 @@ function welcome(m){
     <div class="abs wm">${SVG.wordmark}</div>
     <div class="abs recount"><div class="l1">RECOUNT</div><div class="l2"><i>20</i><i>26</i></div></div>
     <div class="abs glowc welcome-pop" style="--d:0s">${SVG.glow}</div>
-    <img class="abs avatar welcome-pop" style="--d:.05s" src="${m.avatar}" alt="">
+    <img class="abs avatar welcome-pop" style="--d:.05s" src="${m.avatar}" crossorigin="anonymous" fetchpriority="high" alt="">
     <div class="whoblock">
       <div class="namebox slideL" style="--d:.2s">${esc(m.name)}</div>
       <div class="jobbox slideL" style="--d:.32s"><span>${esc(m.job)}</span></div>
@@ -976,7 +979,7 @@ function views(m){
       <div class="c vayes vslap" style="--d:9.55s">The Ayes Have It</div>
       <p class="c vbig vfin" style="--d:9.75s" data-count="${m.views}" data-dl="9.75">${V}</p>
       <p class="c vof vfin" style="--d:9.95s">of them!</p>
-      <img class="abs vav vfin" style="--d:10.1s" src="${m.avatar}" alt="">
+      <img class="abs vav vfin" style="--d:10.1s" src="${m.avatar}" crossorigin="anonymous" alt="">
       ${[[m.posts,postWord(m),520,-2,true],[m.likes,'Likes',612,1.5],[sv[0],sv[1],704,-1.5]].map(([v,l,y,r,f],i)=>`<div class="vstat" style="top:${y}px;rotate:${r}deg;--d:${(10.5+i*.3).toFixed(2)}s;--wd:${i%2?-1:1}"><b data-count="${v}" data-dl="${(10.7+i*.3).toFixed(2)}" ${f?'data-full="1"':''}>${f?full(v):fmt(v)}</b><small>${esc(l)}</small></div>`).join('')}
     </div>
     <div class="vrows">${rows}<div class="vtag" style="--od:3.89s">Total Views</div></div>
@@ -1036,9 +1039,9 @@ function best(m){
   const src=`<div class="src">${logo(v.platform)}${v.platform==='x'?'X':'TikTok'} · ${esc(v.date)}</div>`;
   const muteBtn=`<button class="mute" aria-label="Turn sound on"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9l5 6M21 9l-5 6" stroke="#fff" stroke-width="2" fill="none"/><path d="M4 9h4l5-4v14l-5-4H4z"/></svg></button>`;
   let media;
-  if(v.kind==='video') media=`<video src="${v.file}" ${v.poster?`poster="${v.poster}"`:''} muted playsinline loop preload="auto"></video>${src}${muteBtn}`;
-  else if(v.kind==='image'&&v.poster) media=`<img class="poster" src="${v.poster}" alt="">${src}`;
-  else media=`<div class="post"><div class="row"><img src="${m.avatar}" alt=""><div><div class="nm">${esc(m.name)}</div><div class="hd2">@${esc(plat.handle)} · ${esc(v.date)}</div></div><span class="pl">${logo(v.platform)}</span></div>${v.text?`<p class="tx">${esc(v.text)}</p>`:''}${ctx?`<div class="ref"><b>${ctx.kind==='quote'?'Quoting':'Replying to'} @${esc(ctx.handle)}</b>${esc(ctx.text)}</div>`:''}</div>`;
+  if(v.kind==='video') media=`<video src="${v.file}" ${v.poster?`poster="${v.poster}"`:''} crossorigin="anonymous" muted playsinline loop preload="none"></video>${src}${muteBtn}`;
+  else if(v.kind==='image'&&v.poster) media=`<img class="poster" src="${v.poster}" crossorigin="anonymous" alt="">${src}`;
+  else media=`<div class="post"><div class="row"><img src="${m.avatar}" crossorigin="anonymous" alt=""><div><div class="nm">${esc(m.name)}</div><div class="hd2">@${esc(plat.handle)} · ${esc(v.date)}</div></div><span class="pl">${logo(v.platform)}</span></div>${v.text?`<p class="tx">${esc(v.text)}</p>`:''}${ctx?`<div class="ref"><b>${ctx.kind==='quote'?'Quoting':'Replying to'} @${esc(ctx.handle)}</b>${esc(ctx.text)}</div>`:''}</div>`;
   const quote='Frankly, unparliamentary levels of engagement';
   const mult=v.multiple>=2?`<p class="mult">${Math.round(v.multiple)}x</p><p class="msub grey">your average ${m.platforms.length>1?'post':postWord(m).slice(0,-1)}. <b>Posted ${esc(v.date)}.</b></p>`:`<p class="msub grey" style="margin-top:14px">Posted <b>${esc(v.date)}.</b></p>`;
   return `<section class="card party" data-topparty="1" data-wipe2="#F4F5FF" ${v.sombre?'':'data-hearts="1"'} ${v.kind==='video'?'data-video="1"':''}>
@@ -1085,7 +1088,7 @@ function dna(m){
     <div class="mtag mslap" style="top:166px;--d:.5s">DNA</div>
     <svg class="dweb" viewBox="0 0 396 859" aria-hidden="true">${edges.map(([a,b])=>`<line data-a="${a}" data-b="${b}"/>`).join('')}</svg>
     ${nodes}
-    <img class="dav" src="${m.avatar}" alt="">
+    <img class="dav" src="${m.avatar}" crossorigin="anonymous" alt="">
     ${m.formats.length?`<div class="cardB dnacard">
       ${shape(SVG.card2,'cshape','color:var(--offwhite)')}<div class="cfill" style="background:var(--offwhite)"></div>
       <div class="dgrab" aria-hidden="true"></div><div class="said"><h3>How you said it</h3><div class="chips">${chips}</div></div>
@@ -1128,7 +1131,7 @@ function standing(m){
   const meIdx=Math.max(0,board.findIndex(r=>r.me));
   const rows=board.map((r,i)=>{const a=ABBR[r.party]||[(r.party||'').toUpperCase(),'#8A8AA5'];const off=i-meIdx;const dim=false;
     return `<div class="lrow ${r.me?'me':''} ${r.fake?'fake':''} ${off<-2||off>5?'still':''}" style="--pc:${a[1]};--d:${(Math.max(0,off+2)*.08).toFixed(2)}s"><div class="bg"></div>
-      ${r.img?`<img src="${r.img}" alt="">`:`<span class="ini">${esc((r.name||'?')[0])}</span>`}
+      ${r.img?`<img src="${r.img}" crossorigin="anonymous" alt="">`:`<span class="ini">${esc((r.name||'?')[0])}</span>`}
       <div class="who"><p class="nm">${esc(r.name)}</p><p class="pt">${esc(a[0])}</p></div><p class="rk${r.rank<=2?' rk'+r.rank:''}">#${r.rank}</p></div>`}).join('');
   const moved=L.start==null?-1:L.start-L.rank;
   // three guesses: the real rank and two believable decoys, in a fixed shuffled order
@@ -1203,7 +1206,7 @@ function archetype(m){
 function binface(){
   // temporary Re-count video (first 30 seconds), filling the screen height; the arriving wipe opens a window onto it
   return `<section class="card binface" data-reveal="1" data-video="1" data-dur="44400">
-    <video class="recountvid" src="media/recount-v2.mp4" playsinline preload="auto"></video>
+    <video class="recountvid" src="media/recount-v2.mp4" playsinline preload="none"></video>
     <div class="mtag mslap" style="top:122px;--d:.95s">A message from</div>
     <div class="vmname"><div class="mslap" style="--d:1.3s;rotate:-2deg">Re-Count</div><div class="mslap" style="--d:1.55s;rotate:1.5deg">Binface</div></div>
   </section>`;
@@ -1234,7 +1237,7 @@ function summary(m){
     </div>
     <div class="smcard${top1?'':' smv'}">
       <div class="c smtitle"><span>RECOUNT 2026</span></div>
-      <img class="abs smavatar" src="${m.avatar}" alt="">
+      <img class="abs smavatar" src="${m.avatar}" crossorigin="anonymous" alt="">
       <div class="smwho"><div class="smname">${esc(m.name)}</div><div class="smjob">${esc(m.job)}</div><div class="smparty">${esc(m.party)}</div></div>
       ${top1?`<p class="c smrank" data-rank="${L.rank}" data-from="${L.n}" data-dl="3.9">#${L.rank}</p>
       <p class="c smcap">${esc(cap)}</p>`:`<p class="c smrank smbig" data-count="${m.views}" data-dl="3.9">${fmt(m.views)}</p>
@@ -1255,10 +1258,13 @@ function summary(m){
 }
 // MPs whose best post is sensitive or not their own: no 'Frankly, unparliamentary' pop-up (review sheet, 2 Dec)
 const NOQUOTE=new Set(["alicia-kearns", "andy-mcdonald-for-middlesbrough-thornaby-east", "aphra-brandreth", "bayo-alaba", "bob-blackman", "brian-leishman", "brian-mathew", "bridget-phillipson", "calum-miller", "calvin-bailey", "carla-denyer", "chris-webb", "christian-wakeford", "colum-eastwood", "connor-naismith", "dan-carden", "david-baines", "dawn-butler", "diane-abbott", "ed-miliband", "edward-leigh", "ellie-chowns", "ellie-reeves", "esther-mcvey", "fabian-hamilton", "feryal-clark", "geoffrey-cox", "gideon-amos", "hamish-falconer", "hilary-benn", "imran-hussain", "iqbal-mohamed", "jack-rankin-", "james-asser", "james-cartlidge-", "jas-athwal", "jess-asato", "john-mcdonnell", "joy-morrissey", "karin-smyth", "kieran-mullan-", "linsey-farnsworth", "marie-rimmer", "mark-hendrick", "mary-glindon", "matt-turmaine", "melanie-ward", "patrick-hurley", "peter-bedford", "richard-burgon", "rishi-sunak", "sammy-wilson", "sarah-coombes", "sarah-hall", "sarah-jones", "sean-woodcock", "seema-malhotra", "stephen-timms", "tahir-ali", "the-mark-pritchard", "tonia-antoniazzi", "tracy-gilbert", "tris-osborne", "wes-streeting", "yasmin-qureshi", "zarah-sultana", "zubir-ahmed"]);
+// no Re-count video for Reform MPs, or for these people by slug (Steve, 7 Dec)
+const NO_BINFACE=['rupert-lowe'];
+function skipsBinface(m){return m.partyKey==='reform'||/^reform\b/i.test(m.party||'')||NO_BINFACE.includes(m.slug)}
 function build(m){
   const out=[welcome(m),views(m)];
-  // Re-count video is slide 3, after The Ayes Have It (Rowen, 2 Dec); left out for Reform UK MPs (Rowen, 4 Dec)
-  if(m.partyKey!=='reform')out.push(binface());
+  // Re-count video is slide 3, after The Ayes Have It (Rowen, 2 Dec); some MPs skip it, see skipsBinface
+  if(!skipsBinface(m))out.push(binface());
   // Momentum removed in v4
   out.push(best(m));
   // Content DNA only when at least one topic reaches 1% of views (2 Dec)
@@ -1401,6 +1407,8 @@ function show(i,dir=1){
   }
   activate(target,dir);
 }
+// videos start with preload="none" so the first screen is not competing with them; each one starts loading a slide ahead
+function warm(j){const v=cards[j]?.querySelector('video');if(!v||v.preload==='auto')return;v.preload='auto';if(v.readyState===0&&v.networkState!==2)v.load()}
 function activate(i,dir,keep){
   idx=i;
   requestAnimationFrame(paintEdges);
@@ -1412,6 +1420,7 @@ function activate(i,dir,keep){
   phone.classList.toggle('atEnd',!!c.dataset.final);setPauseIcon();
   phone.classList.remove('inkdark');phone.classList.toggle('oncover',c.classList.contains('cover'));
   musicLevel();
+  warm(idx);warm(idx+1);
   cards.forEach((cc,j)=>{const v=cc.querySelector('video');if(v){if(j===idx){v.currentTime=0;setTimeout(()=>{if(cards[idx]!==cc||paused)return;if(v.classList.contains('recountvid'))playWithSound(v);else v.play().catch(()=>{})},cc.dataset.reveal?0:550)}else v.pause()}});
   clearInterval(heartTimer);clearTimeout(heartStart);
   // the leaderboard waits for a guess (or carries on by itself after a few seconds)
@@ -1808,7 +1817,28 @@ document.querySelector('nav.review').remove(); // site version: always one MP pe
 function keyFromUrl(){const h=decodeURIComponent(location.hash.slice(1));if(h)return h;const seg=location.pathname.split('/').filter(Boolean).pop()||'';return seg.replace(/\.html$/,'')}
 function findEntry(k){k=(k||'').toLowerCase();return MANIFEST.find(e=>e.slug===k||e.urlSlug===k)||MANIFEST[0]}
 const withFaces=b=>(b||[]).map(r=>({...r,img:r.img||FACES[r.pid]||''}));
+// Recount data lives in Cloud Storage: one small JSON per MP and content-named media (scripts/recount-split.mjs).
+// ?data=<address> reads another copy (local testing). If it cannot be read, the bundled data/ files are used instead.
+const DATA=(new URLSearchParams(location.search).get('data')||'https://storage.googleapis.com/knoxdigi-recount/v1/').replace(/\/?$/,'/');
+const absMedia=o=>typeof o==='string'?(o.startsWith('media/')?DATA+o:o):Array.isArray(o)?o.map(absMedia):o&&typeof o==='object'?Object.fromEntries(Object.entries(o).map(([k,v])=>[k,absMedia(v)])):o;
+const getJson=async u=>{const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()};
+let LOOKUP=null;
+// the url slug is the file name, so most visits are one request; any other name goes through lookup.json
+async function fetchPerson(k){
+  k=(k||'').toLowerCase();
+  if(/^[a-z0-9-]+$/.test(k)){try{return await getJson(DATA+'people/'+k+'.json')}catch(e){if(!/^HTTP 4/.test(e.message))throw e}}
+  LOOKUP=LOOKUP||await getJson(DATA+'lookup.json');
+  return getJson(DATA+'people/'+(LOOKUP.names[k]||LOOKUP.fallback)+'.json');
+}
 async function openMP(k){
+  let m;
+  try{m=absMedia(await fetchPerson(k))}catch(err){console.warn('Recount data unavailable at',DATA,'- using the bundled files',err);return openLegacy(k)}
+  if(!PEOPLE.find(p=>p.slug===m.slug))PEOPLE.push(m);
+  pick.value=m.slug;load(m.slug);
+}
+// the original layout (pairs of MPs per file, faces.json), kept as a fallback until data/ is removed
+async function openLegacy(k){
+  if(!MANIFEST.length)[MANIFEST,FACES]=await Promise.all([getJson('data/index.json'),getJson('data/faces.json')]);
   const e=findEntry(k);if(!e)return;
   let m=PEOPLE.find(p=>p.slug===e.slug);
   if(!m){const d=await (await fetch(e.file)).json();m=d.slug?d:d[e.slug];if(e.job)m.job=e.job;if(e.urlSlug)m.urlSlug=e.urlSlug;
@@ -1817,8 +1847,6 @@ async function openMP(k){
   pick.value=e.slug;load(e.slug);
 }
 (async()=>{
-  [MANIFEST,FACES]=await Promise.all([fetch('data/index.json').then(r=>r.json()),fetch('data/faces.json').then(r=>r.json())]);
-  MANIFEST.forEach(p=>{const o=document.createElement('option');o.value=p.slug;o.textContent=`${p.name} (${p.party}) · ${p.platforms.join(' + ')}`;pick.appendChild(o)});
   pick.onchange=()=>{location.hash=pick.value};
   addEventListener('hashchange',()=>openMP(keyFromUrl()));
   fit();
