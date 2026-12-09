@@ -1397,7 +1397,8 @@ function show(i,dir=1){
       [...barsEl.children].forEach((b,j)=>{b.classList.toggle('done',j<idx);b.firstChild.style.width=j<idx?'100%':'0'});
       elapsed=0;t0=performance.now()+tot;
       const o2={remove:()=>ds.forEach(e=>e.remove())};
-      trans={el:o2,to:target,t:setTimeout(()=>{trans=null;activate(target,0);ds.forEach(e=>e.classList.add('done'));setTimeout(()=>o2.remove(),260)},tot)};
+      // the white shape is fully under the coloured one by now: drop it at once, so it can't show through while the coloured one fades (the white flicker)
+      trans={el:o2,to:target,t:setTimeout(()=>{trans=null;activate(target,0);ds.slice(0,-1).forEach(e=>e.remove());ds.forEach(e=>e.classList.add('done'));setTimeout(()=>o2.remove(),260)},tot)};
       return;
     }
     // some slides are reached by a white arrow first, then one in their own colour
@@ -1410,7 +1411,8 @@ function show(i,dir=1){
     idx=target;
     [...barsEl.children].forEach((b,j)=>{b.classList.toggle('done',j<idx);b.firstChild.style.width=j<idx?'100%':'0'});
     elapsed=0;t0=performance.now()+total;
-    trans={el:ov,to:target,t:setTimeout(()=>{trans=null;activate(target,0);els.forEach(e=>e.classList.add('done'));setTimeout(()=>ov.remove(),260)},total)};
+    // a white lead-in shape sits under the coloured one by now: drop it at once so it can't show through the fade
+    trans={el:ov,to:target,t:setTimeout(()=>{trans=null;activate(target,0);if(first)els[0].remove();els.forEach(e=>e.classList.add('done'));setTimeout(()=>ov.remove(),260)},total)};
     return;
   }
   activate(target,dir);
