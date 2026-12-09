@@ -7,8 +7,6 @@ import { neutral, party, glass, accent, colourFor } from '@/theme/colors';
 import { spacing, radius } from '@/theme/spacing';
 import { type } from '@/theme/typography';
 import type { Politician, LeaderboardSortKey } from '@/data/types';
-import { RecountRing } from '@/components/recount/RecountRing';
-import { openRecount } from '@/lib/recount';
 import { leaderboardScore, viewsScore, engagementScore, engagementRate, viralityScoreDisplay, viralityRatioFor } from '@/data/leaderboard';
 
 /**
@@ -30,11 +28,9 @@ interface Props {
   viewsMax?: number;
   /** Engagement display reference rate (%) — tops out at min(this, 15%). */
   engReference?: number;
-  /** Recount 2026 name when this politician has one and the user is logged in: the avatar then plays it. */
-  recountName?: string;
 }
 
-export function RankBoardRow({ politician, rank, headlineKey, active, onPress, isLifetime = true, viewsMax = 0, engReference = 15, recountName }: Props) {
+export function RankBoardRow({ politician, rank, headlineKey, active, onPress, isLifetime = true, viewsMax = 0, engReference = 15 }: Props) {
   const colour  = colourFor(politician.groupKey);
   // An account is silent if it has no posts this week AND no views yesterday.
   // knoxFactor === 0 is a reliable proxy once the @ join bug is fixed.
@@ -70,13 +66,7 @@ export function RankBoardRow({ politician, rank, headlineKey, active, onPress, i
       >
         #{rank}
       </Text>
-      {recountName ? (
-        <RecountRing size={36} label={`Watch ${politician.name}'s Recount 2026`} onPress={() => openRecount(recountName)}>
-          <CardAvatar groupKey={politician.groupKey} initials={politician.avatarInitials} size={36} avatarUrl={politician.avatarUrl} />
-        </RecountRing>
-      ) : (
-        <CardAvatar groupKey={politician.groupKey} initials={politician.avatarInitials} size={36} avatarUrl={politician.avatarUrl} />
-      )}
+      <CardAvatar groupKey={politician.groupKey} initials={politician.avatarInitials} size={36} avatarUrl={politician.avatarUrl} />
       <View style={styles.id}>
         <Text style={[styles.name, silent && styles.textSilent]} numberOfLines={1}>
           {politician.name}
