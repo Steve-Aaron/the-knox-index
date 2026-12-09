@@ -50,8 +50,8 @@ export function recountNameFor(l: Lookup | null, p: { personId?: string; slug?: 
 //
 // There is ONE Recount page per MP: /recount/<name> (app/recount/[name].tsx,
 // which shows the static Recount in public/recount/). A QR code opens it on its
-// own. The home page's stories row opens the same address but first leaves the
-// row's order in this tab's sessionStorage, so the page shows previous / next /
+// own. The leaderboard's avatar rings open the same address but first leave the
+// leaderboard's order in this tab's sessionStorage, so the page shows previous / next /
 // close only for people who came from the site (a QR code opens a fresh tab
 // with nothing stored). The address stays clean: /recount/<name>.
 
@@ -74,21 +74,21 @@ export function markWatched(key: string) {
   subscribers.forEach(f => f());
 }
 
-/** Recounts this browser has opened (stories turn grey once watched). */
+/** Recounts this browser has opened (kept per browser). */
 export function useRecountWatched(): Set<string> {
   return useSyncExternalStore(subscribe, () => watched, () => watched);
 }
 
 export const recountHref = (key: string) => `/recount/${encodeURIComponent(key)}`;
 
-/** From the stories row: remember the row's order, then go to that MP's Recount page. */
+/** From the leaderboard: remember its order, then go to that MP's Recount page. */
 export function openRecount(keys: string[], index: number) {
   try { sessionStorage.setItem(QUEUE_KEY, JSON.stringify(keys)); } catch { /* private mode */ }
   markWatched(keys[index]);
   router.push(recountHref(keys[index]) as any);
 }
 
-/** The stories row's order, if the visitor came from the site in this tab. */
+/** The leaderboard's order, if the visitor came from the site in this tab. */
 export function readRecountQueue(): string[] {
   try { return JSON.parse(sessionStorage.getItem(QUEUE_KEY) || '[]'); } catch { return []; }
 }

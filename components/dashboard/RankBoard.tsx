@@ -5,6 +5,7 @@ import { DashCard } from '@/components/primitives/DashCard';
 import { DevLabel } from '@/components/primitives/DevLabel';
 import { SkeletonBlock } from '@/components/primitives/SkeletonBlock';
 import { RankBoardRow } from './RankBoardRow';
+import { useRecountLookup, recountNameFor, openRecount } from '@/lib/recount';
 import { ViewTabs, VIEW_ACCOUNT_TYPES, type ViewType } from './ViewTabs';
 import { useTenant } from '@/hooks/useTenant';
 import { labelForGroupKey } from '@/data/grouping';
@@ -60,6 +61,8 @@ const LABELS: Record<ScoreKey, string> = {
 };
 
 export function RankBoard({ politicians, activeId, headlineKey, timeRangeLabel, onSelect, panelHeight, isRegistered = false, isLifetime = true, engReference = 15 }: Props) {
+  // Recount 2026: logged-in users can play an MP's Recount from their avatar on the leaderboard
+  const recountLookup = useRecountLookup(isRegistered);
   const tenant = useTenant();
   const [viewType, setViewType]       = useState<ViewType>('all');
   const [partyFilter, setPartyFilter] = useState<GroupKey | null>(null);
@@ -281,6 +284,9 @@ export function RankBoard({ politicians, activeId, headlineKey, timeRangeLabel, 
               const cutoff = isRegistered ? ranked.length : Math.min(5, ranked.length);
               const visible = ranked.slice(0, cutoff);
               const locked  = isRegistered ? [] : ranked.slice(cutoff);
+              // Recount names in leaderboard order, so the Recount page can step to the previous / next MP
+              const recountNames = isRegistered ? visible.map(p => recountNameFor(recountLookup, p)) : [];
+              const recountQueue = recountNames.filter((n): n is string => !!n);
 
               return (
                 <>
@@ -295,6 +301,7 @@ export function RankBoard({ politicians, activeId, headlineKey, timeRangeLabel, 
                       engReference={engReference}
                       active={p.id === activeId}
                       onPress={() => onSelect(p.id)}
+                      onRecount={recountNames[i] ? () => openRecount(recountQueue, recountQueue.indexOf(recountNames[i]!)) : undefined}
                     />
                   ))}
 

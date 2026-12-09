@@ -12,7 +12,7 @@ import { clearRecountQueue, markWatched, readRecountQueue, recountHref } from '@
  * The Recount itself is a static page in public/recount/ (index.html + data/ + media/);
  * this route shows it full screen and passes the account name in the hash.
  *
- * Opened from the home page's stories row (the row's order is in this tab's
+ * Opened from the leaderboard's avatar rings (the leaderboard order is in this tab's
  * sessionStorage and includes this MP), a slim bar adds previous /
  * next along the row and a close button back to the site. Opened any other way
  * (a QR code, a shared link) there is no bar, so nobody is taken out by accident.
