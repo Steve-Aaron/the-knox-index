@@ -53,7 +53,7 @@ export default function RecountScreen() {
           {btn('Back to the Knox Index', close, '✕')}
         </View>
       )}
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, width: '100%', overflow: 'hidden' }}>
         <iframe
           key={key}
           title="Knox Recount 2026"
@@ -67,7 +67,7 @@ export default function RecountScreen() {
 }
 
 const styles = StyleSheet.create({
-  root:     { position: 'fixed' as any, top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#07070B', display: 'flex', flexDirection: 'column' },
+  root:     { position: 'fixed' as any, top: 0, left: 0, right: 0, bottom: 0, width: '100vw' as any, overflow: 'hidden', backgroundColor: '#07070B', display: 'flex', flexDirection: 'column' },
   bar:      { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8, paddingHorizontal: 12 },
   btn:      { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(244,245,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   btnHover: { backgroundColor: 'rgba(244,245,255,0.24)' },
