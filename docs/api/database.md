@@ -258,23 +258,16 @@ Normalised many-to-many content-style tagging (format of the video: talking head
 | `postId` | matches `post.postId` | FK to post |
 | `styleId` | INT64 | FK to `style.id` |
 
-### 4.8 `topic` and `post_x_topic`
+### 4.8 `post_x_topic`
 
-Normalised many-to-many topic tagging (subject matter: NHS, housing and so on). Drives the Topic Cloud.
-
-`topic`:
-
-| Column | Type | Meaning |
-|---|---|---|
-| `id` | INT64 | Primary key |
-| `name` | STRING | Topic label |
+Normalised many-to-many topic tagging (subject matter: NHS, housing and so on), on the final topic list in `metadata.topic` (the list X uses). Drives the Topic Cloud. The old `ariadne_tiktok_demo.topic` table is no longer read.
 
 `post_x_topic`:
 
 | Column | Type | Meaning |
 |---|---|---|
-| `postId` | matches `post.postId` | FK to post |
-| `topicId` | INT64 | FK to `topic.id` |
+| `postId` | STRING | FK to post: join with `CAST(post.postId AS STRING)` |
+| `topic_id` | INT64 | FK to `metadata.topic.id` (a subtopic) |
 
 ### 4.9 `brief`
 
@@ -320,7 +313,7 @@ account.id ──────< account_x_dashboard.accountId           (dashboar
 account.id ─────── accountMetrics.pageId                   (latest by MAX(dateUpdated))
 account.profile ─< post.profile                            (LTRIM '@', lower-cased — handle, not id)
 post.postId ─────< post_x_style.postId  >───── style.id
-post.postId ─────< post_x_topic.postId  >───── topic.id
+post.postId ─────< post_x_topic.postId  >───── metadata.topic.id
 brief / brief_prepared_for_emails                          (standalone, keyed by briefDate)
 ```
 

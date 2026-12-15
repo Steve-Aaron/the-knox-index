@@ -12,7 +12,6 @@
  */
 
 import { tableRef, metadataRef, accountWeb, postWeb } from '@/lib/bigquery';
-import { tiktokStyleTopicsSql, tiktokTopicAliasSql } from '@/lib/topicAliases';
 
 // ── Range helpers ─────────────────────────────────────────────────────────────
 
@@ -396,20 +395,17 @@ export function buildAccountPagePostsSQL(dashboardId: number, handle: string, ra
     ) AS styles,
     ARRAY(
       SELECT DISTINCT t.name FROM ${tableRef('post_x_topic')} pxt
-      JOIN ${tableRef('topic')} t ON pxt.topicId = t.id
-      WHERE pxt.postId = p.postId AND t.name IS NOT NULL
+      JOIN ${metadataRef('topic')} t ON t.id = pxt.topic_id
+      WHERE pxt.postId = CAST(p.postId AS STRING) AND t.name IS NOT NULL
     ) AS topics,
-    -- The same topics on the final list (metadata.topic), matched by name or
-    -- by lib/topicAliases.ts: parent plus subtopic (NULL when the tag is a
-    -- parent). An old topic that matches nothing has a NULL parent: Other.
+    -- TikTok is tagged on the final list (metadata.topic), like X: parent plus
+    -- subtopic (NULL when the tag is a parent).
     ARRAY(
       SELECT DISTINCT AS STRUCT COALESCE(par.name, nt.name) AS parent, IF(par.id IS NULL, NULL, nt.name) AS sub
       FROM ${tableRef('post_x_topic')} pxt
-      JOIN ${tableRef('topic')} ot ON ot.id = pxt.topicId
-      LEFT JOIN ${tiktokTopicAliasSql()} al ON al.old_name = UPPER(ot.name)
-      LEFT JOIN ${metadataRef('topic')} nt ON nt.name = COALESCE(al.new_name, UPPER(ot.name))
+      JOIN ${metadataRef('topic')} nt ON nt.id = pxt.topic_id
       LEFT JOIN ${metadataRef('topic')} par ON par.id = nt.parent_topic
-      WHERE pxt.postId = p.postId AND UPPER(ot.name) NOT IN (${tiktokStyleTopicsSql()})
+      WHERE pxt.postId = CAST(p.postId AS STRING)
     ) AS subjects
   FROM p
   ORDER BY p.postDate DESC

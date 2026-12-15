@@ -25,7 +25,6 @@ import { parseRange, prevRangeDateFilter, rangeDateFilter } from '@/lib/bqQuerie
 import { safeErrorDetail } from '@/lib/errors';
 import { buildXRisingTopicsSQL, buildXTopicsSQL } from '@/lib/xQueries';
 import { rankRising, rankRisingImpact, type TopicPeriodCount } from '@/lib/rising';
-import { tiktokTopicAliasSql } from '@/lib/topicAliases';
 import { parsePlatformFilter } from '@/lib/platforms';
 
 interface TagRow { label: string; count: number }
@@ -42,16 +41,13 @@ const STYLES_SQL = (dashboardId: number, dateFilter: string) => `
   ORDER BY count DESC
 `;
 
-// Parent topics on the final list: old TikTok topics are matched by name or
-// by lib/topicAliases.ts, and a subtopic counts towards its parent, so TikTok
-// and X add up by name. Old topics that match nothing are left out.
+// Parent topics on the final list (metadata.topic, which TikTok and X both
+// use): a subtopic counts towards its parent, so TikTok and X add up by name.
 const TOPICS_SQL = (dashboardId: number, dateFilter: string) => `
   SELECT COALESCE(par.name, nt.name) AS label, COUNT(DISTINCT p.postId) AS count
   FROM ${postWeb(dashboardId)} p
-  JOIN ${tableRef('post_x_topic')} pt ON p.postId = pt.postId
-  JOIN ${tableRef('topic')} ot ON ot.id = pt.topicId
-  LEFT JOIN ${tiktokTopicAliasSql()} al ON al.old_name = UPPER(ot.name)
-  JOIN ${metadataRef('topic')} nt ON nt.name = COALESCE(al.new_name, UPPER(ot.name))
+  JOIN ${tableRef('post_x_topic')} pt ON pt.postId = CAST(p.postId AS STRING)
+  JOIN ${metadataRef('topic')} nt ON nt.id = pt.topic_id
   LEFT JOIN ${metadataRef('topic')} par ON par.id = nt.parent_topic
   WHERE p.videoSummary IS NOT NULL
     AND ${dateFilter}
@@ -61,8 +57,7 @@ const TOPICS_SQL = (dashboardId: number, dateFilter: string) => `
 
 // Posts and views per topic this period and the one before, at the most
 // specific tag on the final list (a subtopic, or the parent when only that is
-// tagged). Each post counts once per topic, even when two old TikTok topics
-// match the same final one.
+// tagged). Each post counts once per topic.
 const RISING_SQL = (dashboardId: number, cur: string, prev: string) => `
   SELECT label,
     COUNT(IF(isCur, postId, NULL))       AS cur,
@@ -72,10 +67,8 @@ const RISING_SQL = (dashboardId: number, cur: string, prev: string) => `
   FROM (
     SELECT DISTINCT nt.name AS label, p.postId, COALESCE(p.views, 0) AS views, (${cur}) AS isCur
     FROM ${postWeb(dashboardId)} p
-    JOIN ${tableRef('post_x_topic')} pt ON p.postId = pt.postId
-    JOIN ${tableRef('topic')} ot ON ot.id = pt.topicId
-    LEFT JOIN ${tiktokTopicAliasSql()} al ON al.old_name = UPPER(ot.name)
-    JOIN ${metadataRef('topic')} nt ON nt.name = COALESCE(al.new_name, UPPER(ot.name))
+    JOIN ${tableRef('post_x_topic')} pt ON pt.postId = CAST(p.postId AS STRING)
+    JOIN ${metadataRef('topic')} nt ON nt.id = pt.topic_id
     WHERE p.videoSummary IS NOT NULL
       AND ((${cur}) OR (${prev}))
   )

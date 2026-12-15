@@ -168,10 +168,10 @@ One deployment serves several dashboards, one per path on `index.knox.digital`:
 
 - The final topic list is `metadata.topic`: parent topics (`parent_topic` NULL)
   and subtopics. X tags use it directly
-- TikTok still tags with the old `ariadne_tiktok_demo.topic` list. Until
-  KitSoft move it onto the final list, the site matches old names to final
-  ones itself: same name, or the hand-made list in `lib/topicAliases.ts`. An
-  old topic that matches nothing shows as 'Other topics'
+- TikTok tags use it directly too (since 15 Dec 2026): `ariadne_tiktok_demo.post_x_topic`
+  is (postId STRING, topic_id INT64), the same layout as X, so join it with
+  `CAST(p.postId AS STRING) = pt.postId` and `metadata.topic` on `topic_id`.
+  The old `ariadne_tiktok_demo.topic` table is no longer read
 - Backend topic fixes (the misfiled FOREIGN_AFFAIRS subtopics, retagging) are
   KitSoft's: the site does not write to the topic tables
 - Subject charts count parent topics. On the account page a subtopic gets its

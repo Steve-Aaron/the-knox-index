@@ -17,7 +17,7 @@
  * Returns: { summary: string, source: 'video' | 'text' }
  */
 
-import { query, tableRef } from '@/lib/bigquery';
+import { query, tableRef, metadataRef } from '@/lib/bigquery';
 import { generateContent } from '@/lib/gemini';
 import { safeErrorDetail } from '@/lib/errors';
 
@@ -54,8 +54,8 @@ const FETCH_SQL = (postId: string) => `
     ARRAY_AGG(DISTINCT t.name IGNORE NULLS) AS topics
   FROM ${tableRef('post')} p
   LEFT JOIN ${tableRef('account')} a ON LTRIM(p.profile, '@') = LTRIM(a.profile, '@')
-  LEFT JOIN ${tableRef('post_x_topic')} pt ON p.postId = pt.postId
-  LEFT JOIN ${tableRef('topic')} t ON pt.topicId = t.id
+  LEFT JOIN ${tableRef('post_x_topic')} pt ON pt.postId = CAST(p.postId AS STRING)
+  LEFT JOIN ${metadataRef('topic')} t ON t.id = pt.topic_id
   WHERE p.postId = ${postId}
   GROUP BY p.postId, p.profile, a.name, a.party,
            p.caption, p.videoMp4, p.style,

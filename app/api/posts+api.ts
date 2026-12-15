@@ -14,7 +14,7 @@
  * top-engaged posts always appear.
  */
 
-import { getBigQuery, tableRef, accountWeb, postWeb } from '@/lib/bigquery';
+import { getBigQuery, tableRef, metadataRef, accountWeb, postWeb } from '@/lib/bigquery';
 import { guardTenant } from '@/lib/tenantGuard';
 import { groupKeyFor, isWarehouseGroup } from '@/data/grouping';
 import { signMediaFields } from '@/lib/gcs';
@@ -91,8 +91,8 @@ const TIKTOK_FEED_SELECT = (dashboardId: number, whereClause: string) => `
     ARRAY_AGG(DISTINCT s.name IGNORE NULLS) AS styles
   FROM ${postWeb(dashboardId)} p
   LEFT JOIN ${accountWeb(dashboardId)} a ON LTRIM(p.profile, '@') = LTRIM(a.profile, '@')
-  LEFT JOIN ${tableRef('post_x_topic')} pt ON p.postId = pt.postId
-  LEFT JOIN ${tableRef('topic')} t ON pt.topicId = t.id
+  LEFT JOIN ${tableRef('post_x_topic')} pt ON pt.postId = CAST(p.postId AS STRING)
+  LEFT JOIN ${metadataRef('topic')} t ON t.id = pt.topic_id
   LEFT JOIN ${tableRef('post_x_style')} pxs ON p.postId = pxs.postId
   LEFT JOIN ${tableRef('style')} s ON pxs.styleId = s.id
   WHERE ${whereClause}
@@ -208,7 +208,7 @@ export async function GET(request: Request): Promise<Response> {
 
   const topic = (params.get('topic') ?? '').trim().toLowerCase();
   if (topic) {
-    where.push(`EXISTS (SELECT 1 FROM ${tableRef('post_x_topic')} pt2 JOIN ${tableRef('topic')} t2 ON pt2.topicId = t2.id WHERE pt2.postId = p.postId AND LOWER(t2.name) = @topic)`);
+    where.push(`EXISTS (SELECT 1 FROM ${tableRef('post_x_topic')} pt2 JOIN ${metadataRef('topic')} t2 ON t2.id = pt2.topic_id WHERE pt2.postId = CAST(p.postId AS STRING) AND LOWER(t2.name) = @topic)`);
     queryParams.topic = topic;
   }
 
