@@ -208,7 +208,7 @@ export async function GET(request: Request): Promise<Response> {
 
   const topic = (params.get('topic') ?? '').trim().toLowerCase();
   if (topic) {
-    where.push(`EXISTS (SELECT 1 FROM ${tableRef('post_x_topic')} pt2 JOIN ${metadataRef('topic')} t2 ON t2.id = pt2.topic_id WHERE pt2.postId = CAST(p.postId AS STRING) AND LOWER(t2.name) = @topic)`);
+    where.push(`EXISTS (SELECT 1 FROM ${tableRef('post_x_topic')} pt2 JOIN ${metadataRef('topic')} t2 ON t2.id = pt2.topic_id LEFT JOIN ${metadataRef('topic')} tp2 ON tp2.id = t2.parent_topic WHERE pt2.postId = CAST(p.postId AS STRING) AND (LOWER(t2.name) = @topic OR LOWER(tp2.name) = @topic))`);
     queryParams.topic = topic;
   }
 

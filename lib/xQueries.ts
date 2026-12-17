@@ -304,7 +304,7 @@ export function buildXFeedSQL(dashboardId: number, f: XFeedFilters): { sql: stri
   if (f.personId)        { where.push('p.person_id = @x_person'); params.x_person = f.personId; }
   if (f.region)          { where.push('pe0.location.region = @x_region'); params.x_region = f.region; }
   if (f.topic) {
-    where.push(`EXISTS (SELECT 1 FROM ${X('post_x_topic')} t2 JOIN ${META('topic')} tn ON tn.id = t2.topic_id WHERE t2.postId = p.postId AND LOWER(tn.name) = @x_topic)`);
+    where.push(`EXISTS (SELECT 1 FROM ${X('post_x_topic')} t2 JOIN ${META('topic')} tn ON tn.id = t2.topic_id LEFT JOIN ${META('topic')} tp ON tp.id = tn.parent_topic WHERE t2.postId = p.postId AND (LOWER(tn.name) = @x_topic OR LOWER(tp.name) = @x_topic))`);
     params.x_topic = f.topic;
   }
 
